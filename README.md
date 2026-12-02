@@ -116,6 +116,14 @@ Los roles de este repo están fijos, tres familias de modelo distintas:
   del reviewer (`kb solomon`); su veredicto se obedece salvo en hallazgos de
   seguridad, que nunca son overrideables.
 
+## Reportar un error
+
+Si Kebel falla, ejecuta `kb report "<qué pasó>"` (puedes añadir `--command` y
+`--error`). Te enseña el reporte sin rutas, emails ni tokens y un enlace de GitHub
+ya rellenado para enviarlo; con `--publish` lo envía directamente con tu sesión de
+`gh`. Tu IA te lo propondrá cuando vea que un comando `kb` falla. Quien mantiene
+Kebel ve lo reportado con `kb issues`.
+
 ## Contribuir
 
 Issues y PRs son bienvenidos. Para bugs, abre un issue; para features
