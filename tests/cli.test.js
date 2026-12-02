@@ -133,6 +133,21 @@ test('kb report says plainly when publishing fails', async () => {
   assert.match(written, /issues\/new\?/);
 });
 
+test('kb issues prints the open issues, and explains clearly when gh fails', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  const listOpenIssues = async () => [{ number: 3, title: 'algo falla', createdAt: '2026-12-02T10:00:00Z' }];
+  assert.equal(await runCli(['issues'], { version: '0.5.0', stdout, listOpenIssues }), 0);
+  assert.match(written, /Hay 1 issue abierta/);
+  assert.match(written, /#3 algo falla/);
+
+  written = '';
+  const failing = async () => { throw new Error('gh: command not found'); };
+  assert.equal(await runCli(['issues'], { version: '0.5.0', stdout, listOpenIssues: failing }), 1);
+  assert.match(written, /✗ No se pudieron leer las issues: gh: command not found/);
+  assert.match(written, /https:\/\/github\.com\/dfosela\/kebel\/issues/);
+});
+
 test('kb --help documents kb init --reconfigure', async () => {
   let written = '';
   const stdout = { write: (s) => { written += s; } };
