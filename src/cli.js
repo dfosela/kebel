@@ -5,6 +5,7 @@ import { parseRolesArg } from './rolePicker.js';
 import { syncTasks as defaultSyncTasks } from './tasksSync.js';
 import { buildReport, issueUrl, publishReport as defaultPublishReport } from './report.js';
 import { homedir } from 'node:os';
+import { listOpenIssues as defaultListOpenIssues, formatIssues, ISSUES_URL } from './issues.js';
 import { reviewStaged as defaultReviewStaged } from './review.js';
 import { checkGitGate as defaultCheckGitGate } from './gitGate.js';
 import { checkTddGate as defaultCheckTddGate } from './tddCheck.js';
@@ -43,6 +44,7 @@ Commands:
   report "<what happened>" [--command "<cmd>"] [--error "<error>"] [--publish]
                   Report a Kebel bug: shows it without personal data and a prefilled GitHub link;
                   --publish opens the issue with your gh session
+  issues          List the open issues reported on Kebel (for its maintainer)
   doctor          Diagnose the setup: git, config, every assigned AI provider
                   (login included, not just that the binary exists) and Squeezr
   git-gate-check  Internal: verify the last review verdict still matches the staged diff
@@ -75,6 +77,7 @@ export async function runCli(
     runDoctor = defaultRunDoctor,
     syncTasks = defaultSyncTasks,
     publishReport = defaultPublishReport,
+    listOpenIssues = defaultListOpenIssues,
     binPath,
   },
 ) {
@@ -244,6 +247,16 @@ export async function runCli(
     } catch (error) {
       log(`✗ No se pudo publicar: ${error.stderr?.trim() || error.message}`);
       log(`Puedes enviarlo a mano aquí: ${issueUrl(report)}`);
+      return 1;
+    }
+  }
+  if (argv[0] === 'issues') {
+    try {
+      formatIssues(await listOpenIssues()).forEach((line) => log(line));
+      return 0;
+    } catch (error) {
+      log(`✗ No se pudieron leer las issues: ${error.stderr?.trim() || error.message}`);
+      log(`Necesitas gh instalado y con sesión iniciada. También puedes verlas en ${ISSUES_URL}`);
       return 1;
     }
   }
