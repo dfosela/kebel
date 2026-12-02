@@ -94,6 +94,45 @@ test('kb card sync lists the tasks to review with what to do, or just confirms w
   assert.doesNotMatch(written, /Por revisar/);
 });
 
+test('kb report shows the report and a prefilled link, and publishes only with --publish', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  const published = [];
+  const publishReport = async (report) => { published.push(report); return 'https://github.com/dfosela/kebel/issues/9'; };
+
+  const noText = await runCli(['report'], { version: '0.5.0', stdout, publishReport });
+  assert.equal(noText, 1);
+  assert.match(written, /kb report "<qué pasó>"/);
+
+  written = '';
+  const preview = await runCli(['report', 'init se cuelga', '--command', 'kb init', '--error', 'timeout'], {
+    version: '0.5.0',
+    stdout,
+    publishReport,
+  });
+  assert.equal(preview, 0);
+  assert.deepEqual(published, []);
+  assert.match(written, /\*\*Comando:\*\* `kb init`/);
+  assert.match(written, /https:\/\/github\.com\/dfosela\/kebel\/issues\/new\?/);
+  assert.match(written, /--publish/);
+
+  written = '';
+  const sent = await runCli(['report', 'init se cuelga', '--publish'], { version: '0.5.0', stdout, publishReport });
+  assert.equal(sent, 0);
+  assert.equal(published[0].title, 'init se cuelga');
+  assert.match(written, /issues\/9/);
+});
+
+test('kb report says plainly when publishing fails', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  const publishReport = async () => { throw new Error('gh: not logged in'); };
+  const code = await runCli(['report', 'algo', '--publish'], { version: '0.5.0', stdout, publishReport });
+  assert.equal(code, 1);
+  assert.match(written, /✗ No se pudo publicar: gh: not logged in/);
+  assert.match(written, /issues\/new\?/);
+});
+
 test('kb --help documents kb init --reconfigure', async () => {
   let written = '';
   const stdout = { write: (s) => { written += s; } };

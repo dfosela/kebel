@@ -3,6 +3,8 @@ import { run as defaultRun, runCapture as defaultRunCapture } from './exec.js';
 import { runInit as defaultRunInit } from './init.js';
 import { parseRolesArg } from './rolePicker.js';
 import { syncTasks as defaultSyncTasks } from './tasksSync.js';
+import { buildReport, issueUrl, publishReport as defaultPublishReport } from './report.js';
+import { homedir } from 'node:os';
 import { reviewStaged as defaultReviewStaged } from './review.js';
 import { checkGitGate as defaultCheckGitGate } from './gitGate.js';
 import { checkTddGate as defaultCheckTddGate } from './tddCheck.js';
@@ -38,6 +40,9 @@ Commands:
   card move <id> <status>
                   Move a card to pending/running/done/skipped
   card sync       Pick up hand edits and the queue in TASKS.md, and list the tasks to review
+  report "<what happened>" [--command "<cmd>"] [--error "<error>"] [--publish]
+                  Report a Kebel bug: shows it without personal data and a prefilled GitHub link;
+                  --publish opens the issue with your gh session
   doctor          Diagnose the setup: git, config, every assigned AI provider
                   (login included, not just that the binary exists) and Squeezr
   git-gate-check  Internal: verify the last review verdict still matches the staged diff
@@ -69,6 +74,7 @@ export async function runCli(
     moveCard = defaultMoveCard,
     runDoctor = defaultRunDoctor,
     syncTasks = defaultSyncTasks,
+    publishReport = defaultPublishReport,
     binPath,
   },
 ) {
@@ -207,6 +213,37 @@ export async function runCli(
       return 0;
     } catch (error) {
       log(`Error: ${error.message}`);
+      return 1;
+    }
+  }
+  if (argv[0] === 'report') {
+    const valueOf = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+    const description = argv[1] && !argv[1].startsWith('--') ? argv[1] : '';
+    if (!description) {
+      log('Error: uso: kb report "<qué pasó>" [--command "<comando>"] [--error "<error>"] [--publish]');
+      return 1;
+    }
+    const report = buildReport({
+      description,
+      command: valueOf('--command'),
+      error: valueOf('--error'),
+      version,
+      platform: `${process.platform}-${process.arch}`,
+      node: process.version,
+      home: homedir(),
+    });
+    log(`--- reporte ---\n# ${report.title}\n\n${report.body}\n---------------`);
+    if (!argv.includes('--publish')) {
+      log(`Para enviarlo, ábrelo aquí y pulsa "Submit new issue": ${issueUrl(report)}`);
+      log('O publícalo directamente con tu sesión de gh añadiendo --publish (el repo es público).');
+      return 0;
+    }
+    try {
+      log(`✓ Reporte enviado: ${await publishReport(report)}`);
+      return 0;
+    } catch (error) {
+      log(`✗ No se pudo publicar: ${error.stderr?.trim() || error.message}`);
+      log(`Puedes enviarlo a mano aquí: ${issueUrl(report)}`);
       return 1;
     }
   }
