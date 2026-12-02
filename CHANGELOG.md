@@ -6,6 +6,19 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.6.0] - 2026-12-02
+### Added
+- `kb report "<qué pasó>" [--command] [--error] [--publish]`: envía un error de
+  Kebel como issue. Quita rutas de usuario, emails y tokens; sin `--publish`
+  enseña el reporte y un enlace de GitHub ya rellenado, con `--publish` lo
+  envía con la sesión de `gh`.
+- `kb issues`: lista las issues abiertas de Kebel, para quien lo mantiene.
+- `AGENTS.md`/`CLAUDE.md` piden a la IA proponer `kb report` cuando un comando
+  `kb` falle, y publicar solo con el sí del usuario.
+### Fixed
+- `TASKS.md` guardado con BOM por algunos editores de Windows ya no pierde una
+  sección.
+
 ## [0.5.0] - 2026-11-23
 ### Added
 - `TASKS.md`: `kb init` lo crea en la raíz del proyecto. Es la lista de tareas
