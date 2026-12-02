@@ -21,6 +21,23 @@ const TASKS_RULES = `${TASKS_RULES_MARKER}
    obvio dónde va en el orden, pregúntaselo.
 `;
 
+export const REPORT_RULES_MARKER = '<!-- kebel:report -->';
+
+const REPORT_RULES = `${REPORT_RULES_MARKER}
+## Si Kebel falla
+
+Si un comando \`kb\` falla o hace algo raro, díselo a tu usuario y propónle reportarlo con
+\`kb report "<qué pasó>" --command "<comando>" --error "<error>"\`. Enseña el reporte sin datos
+personales y un enlace para enviarlo. Usa \`--publish\` solo si tu usuario dice que sí: la issue
+queda pública en el repo de Kebel.
+`;
+
+// Each block is appended once to a file the person already had, recognized by its marker.
+const RULE_BLOCKS = [
+  { marker: TASKS_RULES_MARKER, text: TASKS_RULES },
+  { marker: REPORT_RULES_MARKER, text: REPORT_RULES },
+];
+
 async function defaultFileExists(filePath) {
   try {
     await access(filePath);
@@ -52,7 +69,7 @@ revisión cruzada entre IAs y gates de git reales.
 - ADRs ligeras en markdown: \`kb adr add/list\`.
 - Diagnóstico del setup (incluye login de cada proveedor): \`kb doctor\`.
 
-${TASKS_RULES}`;
+${RULE_BLOCKS.map(({ text }) => text).join('\n')}`;
 }
 
 export async function writeScaffoldFiles({
@@ -70,10 +87,12 @@ export async function writeScaffoldFiles({
         await writeFileImpl(filePath, content, 'utf8');
         return { filename, written: true, rulesAdded: false };
       }
-      // An existing file is the person's: only the TASKS.md rules are appended, once.
+      // An existing file is the person's: only the rule blocks it lacks are appended.
       const existing = await readFileImpl(filePath, 'utf8');
-      if (existing.includes(TASKS_RULES_MARKER)) return { filename, written: false, rulesAdded: false };
-      await writeFileImpl(filePath, `${existing.trimEnd()}\n\n${TASKS_RULES}`, 'utf8');
+      const missing = RULE_BLOCKS.filter(({ marker }) => !existing.includes(marker));
+      if (missing.length === 0) return { filename, written: false, rulesAdded: false };
+      const appended = missing.map(({ text }) => text).join('\n');
+      await writeFileImpl(filePath, `${existing.trimEnd()}\n\n${appended}`, 'utf8');
       return { filename, written: false, rulesAdded: true };
     }),
   );

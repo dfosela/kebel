@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildScaffoldContent, writeScaffoldFiles, SCAFFOLD_FILENAMES, TASKS_RULES_MARKER } from '../src/scaffold.js';
+import {
+  buildScaffoldContent,
+  writeScaffoldFiles,
+  SCAFFOLD_FILENAMES,
+  TASKS_RULES_MARKER,
+  REPORT_RULES_MARKER,
+} from '../src/scaffold.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-scaffold-'));
@@ -55,6 +61,13 @@ test('the scaffold tells the AI how to work with TASKS.md', () => {
   assert.match(content, /te pide algo nuevo en el chat/);
 });
 
+test('the scaffold asks the AI to offer kb report when kebel fails, publishing only with a yes', () => {
+  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  assert.match(content, /Si un comando `kb` falla/);
+  assert.match(content, /kb report "<qué pasó>"/);
+  assert.match(content, /--publish` solo si tu usuario dice que sí/);
+});
+
 test('writeScaffoldFiles keeps an existing file and adds the TASKS.md rules to it only once', async () => {
   await withTempDir(async (cwd) => {
     await writeFile(path.join(cwd, 'AGENTS.md'), 'contenido ya existente\n', 'utf8');
@@ -70,6 +83,7 @@ test('writeScaffoldFiles keeps an existing file and adds the TASKS.md rules to i
     const content = await readFile(path.join(cwd, 'AGENTS.md'), 'utf8');
     assert.match(content, /^contenido ya existente\n/);
     assert.equal(content.split(TASKS_RULES_MARKER).length, 2, 'the rules are added exactly once');
+    assert.equal(content.split(REPORT_RULES_MARKER).length, 2, 'the report rule is added exactly once');
     assert.doesNotMatch(content, /coder: claude/);
   });
 });
