@@ -59,6 +59,20 @@ async function reviewAsHuman({
   return record;
 }
 
+// The commit is blocked on the base branch anyway (gitGate.js): say so before
+// spending tests and tokens on a review that cannot lead to a commit (#94).
+async function assertNotOnBaseBranch({ runCapture, cwd, baseBranch }) {
+  if (!baseBranch) return;
+  // symbolic-ref only fails on a detached HEAD, which is not on any branch.
+  const branch = await runCapture('git', ['symbolic-ref', '--short', 'HEAD'], { cwd, timeoutMs: 10_000 })
+    .then(({ stdout }) => stdout.trim(), () => null);
+  if (branch === baseBranch) {
+    throw new Error(
+      `Estás en la rama base "${baseBranch}" y ahí el commit se bloquea. Crea una rama antes de revisar: git checkout -b <tipo>/<tarea>`,
+    );
+  }
+}
+
 export async function reviewStaged({
   runCapture,
   cwd = process.cwd(),
@@ -68,13 +82,10 @@ export async function reviewStaged({
   summarizeDiff = defaultSummarizeDiff,
   askHumanApproval = defaultAskHumanApproval,
 }) {
-  let effectiveReviewer = reviewer;
-  let coder = null;
-  if (!effectiveReviewer) {
-    const config = await loadConfig(cwd);
-    effectiveReviewer = config?.roles?.reviewer ?? null;
-    coder = config?.roles?.coder ?? null;
-  }
+  const config = await loadConfig(cwd);
+  const effectiveReviewer = reviewer ?? config?.roles?.reviewer ?? null;
+  const coder = reviewer ? null : (config?.roles?.coder ?? null);
+  await assertNotOnBaseBranch({ runCapture, cwd, baseBranch: config?.baseBranch });
 
   const diff = await getStagedDiff({ runCapture, cwd });
   if (!diff.trim()) {

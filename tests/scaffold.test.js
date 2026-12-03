@@ -68,6 +68,14 @@ test('the scaffold asks the AI to offer kb report when kebel fails, publishing o
   assert.match(content, /--publish` solo si tu usuario dice que sí/);
 });
 
+// Issue #94: branch-first was only discovered when the commit failed.
+test('the scaffold tells the AI to work on a branch, never on the base branch', () => {
+  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  assert.match(content, /<!-- kebel:branch -->/);
+  assert.match(content, /git checkout -b/);
+  assert.match(content, /Antes de tocar código, crea una rama/);
+});
+
 test('writeScaffoldFiles keeps an existing file and adds the TASKS.md rules to it only once', async () => {
   await withTempDir(async (cwd) => {
     await writeFile(path.join(cwd, 'AGENTS.md'), 'contenido ya existente\n', 'utf8');
