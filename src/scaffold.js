@@ -98,13 +98,29 @@ export async function writeScaffoldFiles({
         await writeFileImpl(filePath, content, 'utf8');
         return { filename, written: true, rulesAdded: false };
       }
-      // An existing file is the person's: only the rule blocks it lacks are appended.
-      const existing = await readFileImpl(filePath, 'utf8');
-      const missing = RULE_BLOCKS.filter(({ marker }) => !existing.includes(marker));
-      if (missing.length === 0) return { filename, written: false, rulesAdded: false };
-      const appended = missing.map(({ text }) => text).join('\n');
-      await writeFileImpl(filePath, `${existing.trimEnd()}\n\n${appended}`, 'utf8');
-      return { filename, written: false, rulesAdded: true };
+      const rulesAdded = await appendMissingRules(filePath, { writeFileImpl, readFileImpl });
+      return { filename, written: false, rulesAdded };
     }),
   );
+}
+
+// An existing file is the person's: only the rule blocks it lacks are appended.
+async function appendMissingRules(filePath, { writeFileImpl = writeFile, readFileImpl = readFile } = {}) {
+  const existing = await readFileImpl(filePath, 'utf8');
+  const missing = RULE_BLOCKS.filter(({ marker }) => !existing.includes(marker));
+  if (missing.length === 0) return false;
+  const appended = missing.map(({ text }) => text).join('\n');
+  await writeFileImpl(filePath, `${existing.trimEnd()}\n\n${appended}`, 'utf8');
+  return true;
+}
+
+// After a Kebel update, brings the rules of the AGENTS.md/CLAUDE.md that exist up to date.
+// Returns the files that got new rules; never creates a file.
+export async function addMissingRules({ cwd = process.cwd() } = {}) {
+  const updated = [];
+  for (const filename of SCAFFOLD_FILENAMES) {
+    const filePath = path.join(cwd, filename);
+    if ((await defaultFileExists(filePath)) && (await appendMissingRules(filePath))) updated.push(filename);
+  }
+  return updated;
 }

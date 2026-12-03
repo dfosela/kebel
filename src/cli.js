@@ -3,6 +3,7 @@ import { run as defaultRun, runCapture as defaultRunCapture } from './exec.js';
 import { runInit as defaultRunInit } from './init.js';
 import { parseRolesArg } from './rolePicker.js';
 import { syncTasks as defaultSyncTasks } from './tasksSync.js';
+import { addMissingRules as defaultAddMissingRules } from './scaffold.js';
 import { buildReport, issueUrl, publishReport as defaultPublishReport } from './report.js';
 import { homedir } from 'node:os';
 import { listOpenIssues as defaultListOpenIssues, formatIssues, ISSUES_URL } from './issues.js';
@@ -76,6 +77,7 @@ export async function runCli(
     moveCard = defaultMoveCard,
     runDoctor = defaultRunDoctor,
     syncTasks = defaultSyncTasks,
+    addMissingRules = defaultAddMissingRules,
     publishReport = defaultPublishReport,
     listOpenIssues = defaultListOpenIssues,
     binPath,
@@ -189,6 +191,8 @@ export async function runCli(
   }
   if (argv[0] === 'card' && argv[1] === 'sync') {
     try {
+      const updatedRules = await addMissingRules({});
+      if (updatedRules.length > 0) log(`Reglas nuevas de Kebel añadidas a ${updatedRules.join(' y ')}: léelas.`);
       const { cards, toReview } = await syncTasks({});
       log(`TASKS.md sincronizado: ${cards.length} tareas.`);
       if (toReview.length > 0) {

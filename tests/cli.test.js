@@ -81,16 +81,24 @@ test('kb card sync lists the tasks to review with what to do, or just confirms w
     cards: [{ id: 'a' }, { id: 'b' }],
     toReview: [{ id: 'quiero-notificaciones', title: 'quiero notificaciones' }],
   });
-  const code = await runCli(['card', 'sync'], { version: '0.1.0', stdout, syncTasks });
+  const addMissingRules = async () => ['CLAUDE.md'];
+  const code = await runCli(['card', 'sync'], { version: '0.1.0', stdout, syncTasks, addMissingRules });
   assert.equal(code, 0);
+  assert.match(written, /Reglas nuevas de Kebel añadidas a CLAUDE\.md/);
   assert.match(written, /TASKS\.md sincronizado: 2 tareas/);
   assert.match(written, /`quiero-notificaciones` — quiero notificaciones/);
   assert.match(written, /divide las grandes/);
   assert.match(written, /pregunta a tu usuario/i);
 
   written = '';
-  await runCli(['card', 'sync'], { version: '0.1.0', stdout, syncTasks: async () => ({ cards: [], toReview: [] }) });
+  await runCli(['card', 'sync'], {
+    version: '0.1.0',
+    stdout,
+    syncTasks: async () => ({ cards: [], toReview: [] }),
+    addMissingRules: async () => [],
+  });
   assert.match(written, /TASKS\.md sincronizado: 0 tareas/);
+  assert.doesNotMatch(written, /Reglas nuevas/);
   assert.doesNotMatch(written, /Por revisar/);
 });
 
