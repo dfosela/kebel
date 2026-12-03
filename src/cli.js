@@ -17,9 +17,12 @@ import {
   listCards as defaultListCards,
   moveCard as defaultMoveCard,
   reorderCard as defaultReorderCard,
+  removeCard as defaultRemoveCard,
+  resetCards as defaultResetCards,
   parseCardAddArgs,
 } from './card.js';
 import { runDoctor as defaultRunDoctor } from './doctor.js';
+import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
 import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
 
 const USAGE = `Usage: kb [command] [options]
@@ -44,6 +47,10 @@ Commands:
                   Move a card to pending/running/done/skipped
   card move <id> --before <id> | --after <id>
                   Reorder a card without changing its status
+  card remove <id>
+                  Delete a card and its line in TASKS.md
+  card reset [--yes]
+                  Delete every card and start TASKS.md over (asks first; --yes skips the question)
   card sync       Pick up hand edits and the queue in TASKS.md, and list the tasks to review
   report "<what happened>" [--command "<cmd>"] [--error "<error>"] [--publish]
                   Report a Kebel bug: shows it without personal data and a prefilled GitHub link;
@@ -79,6 +86,10 @@ export async function runCli(
     listCards = defaultListCards,
     moveCard = defaultMoveCard,
     reorderCard = defaultReorderCard,
+    removeCard = defaultRemoveCard,
+    resetCards = defaultResetCards,
+    isInteractive = Boolean(process.stdin.isTTY),
+    askHumanApproval = defaultAskHumanApproval,
     runDoctor = defaultRunDoctor,
     syncTasks = defaultSyncTasks,
     addMissingRules = defaultAddMissingRules,
@@ -206,6 +217,42 @@ export async function runCli(
         log('varias líneas con su propio id, quita "(por revisar)", ordénalas en Pendiente y vuelve a');
         log('ejecutar kb card sync. Si alguna no está clara, pregunta a tu usuario antes.');
       }
+      return 0;
+    } catch (error) {
+      log(`Error: ${error.message}`);
+      return 1;
+    }
+  }
+  if (argv[0] === 'card' && argv[1] === 'remove') {
+    if (!argv[2]) {
+      log('Error: uso: kb card remove <id>');
+      return 1;
+    }
+    try {
+      await removeCard({ id: argv[2] });
+      log(`${argv[2]} borrada.`);
+      return 0;
+    } catch (error) {
+      log(`Error: ${error.message}`);
+      return 1;
+    }
+  }
+  if (argv[0] === 'card' && argv[1] === 'reset') {
+    if (!argv.includes('--yes')) {
+      if (!isInteractive) {
+        log('Error: kb card reset borra todas las tareas. Sin terminal interactiva, confírmalo con tu');
+        log('usuario y ejecuta kb card reset --yes.');
+        return 1;
+      }
+      const confirmed = await askHumanApproval({ promptText: '¿Borrar todas las tareas y vaciar TASKS.md? [s/N] ' });
+      if (!confirmed) {
+        log('No se ha borrado nada.');
+        return 1;
+      }
+    }
+    try {
+      await resetCards({});
+      log('Lista de tareas vacía: TASKS.md empieza de cero.');
       return 0;
     } catch (error) {
       log(`Error: ${error.message}`);

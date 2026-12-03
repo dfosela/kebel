@@ -55,6 +55,22 @@ export async function addCard({ title, id, before, after, cwd = process.cwd(), n
   return card;
 }
 
+// Deleting from the cards and re-rendering TASKS.md removes its line too, so a
+// later sync has nothing to bring back.
+export async function removeCard({ id, cwd = process.cwd() }) {
+  await syncTasks({ cwd });
+  const cards = await loadCards(cwd);
+  if (!cards.some((card) => card.id === id)) throw new Error(`No existe ninguna card con id "${id}".`);
+  await saveCards(cards.filter((card) => card.id !== id), cwd);
+  await writeTasks({ cwd });
+}
+
+// Starts the list over: no cards, and a TASKS.md with only its empty sections.
+export async function resetCards({ cwd = process.cwd() } = {}) {
+  await saveCards([], cwd);
+  await writeTasks({ cwd });
+}
+
 export async function reorderCard({ id, before, after, cwd = process.cwd() }) {
   await syncTasks({ cwd });
   const cards = await loadCards(cwd);

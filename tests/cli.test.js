@@ -97,6 +97,34 @@ test('kb card add and kb card move take --before/--after to choose the position'
   assert.match(written, /n movida después de c/);
 });
 
+test('kb card remove deletes one card', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  const removed = [];
+  const removeCard = async ({ id }) => removed.push(id);
+
+  assert.equal(await runCli(['card', 'remove', 'a'], { version: '0', stdout, removeCard }), 0);
+  assert.deepEqual(removed, ['a']);
+  assert.match(written, /a borrada/);
+});
+
+test('kb card reset asks first, and without a terminal needs --yes', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  let resets = 0;
+  const resetCards = async () => { resets += 1; };
+  const deps = (extra) => ({ version: '0', stdout, resetCards, ...extra });
+
+  assert.equal(await runCli(['card', 'reset'], deps({ isInteractive: true, askHumanApproval: async () => false })), 1);
+  assert.equal(await runCli(['card', 'reset'], deps({ isInteractive: false })), 1);
+  assert.match(written, /--yes/);
+  assert.equal(resets, 0);
+
+  assert.equal(await runCli(['card', 'reset'], deps({ isInteractive: true, askHumanApproval: async () => true })), 0);
+  assert.equal(await runCli(['card', 'reset', '--yes'], deps({ isInteractive: false })), 0);
+  assert.equal(resets, 2);
+});
+
 test('kb card sync lists the tasks to review with what to do, or just confirms when there are none', async () => {
   let written = '';
   const stdout = { write: (s) => { written += s; } };
