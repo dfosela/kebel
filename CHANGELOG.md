@@ -6,6 +6,31 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.7.0] - 2026-12-03
+### Added
+- `kb card add "<título>" --before <id>` / `--after <id>` y
+  `kb card move <id> --before <id>` / `--after <id>`: elegir la posición de una
+  tarea.
+- `kb card remove <id>` borra una tarea, y `kb card reset` vacía la lista para
+  empezar de cero (pregunta antes; sin terminal pide `--yes`).
+- `kb card sync` añade a los `AGENTS.md`/`CLAUDE.md` existentes las reglas
+  nuevas de Kebel tras actualizarlo.
+- `AGENTS.md`/`CLAUDE.md` dicen que se trabaja en una rama, no en la base.
+### Fixed
+- `kb solomon` y `kb review` con agy fallaban en Windows con `spawn
+  ENAMETOOLONG` si el diff era grande: agy recibe ahora el prompt por stdin.
+- La IA ya no lee el contenido de los lockfiles (solo sabe que cambiaron; el
+  veredicto sigue cubriéndolos), ni `.kebel/verdict.json`, `.kebel/cards.json`
+  o `TASKS.md`, que además salen del hash del veredicto. `kb review` ya no se
+  rechaza a sí mismo por su propio `verdict.json`.
+- `kb review` ejecuta los tests antes de llamar a la IA: si fallan, rechaza sin
+  gastar tokens; si pasan, se lo dice al revisor.
+- El revisor y solomon no deben rechazar versiones o paquetes por no
+  conocerlos, ni rechazar sin señalar un problema concreto.
+- `kb review` en la rama base avisa antes de revisar, en vez de dejar que el
+  commit falle después.
+- El gate TDD cubre también `.jsx`, `.ts`, `.tsx`, `.mjs` y `.cjs`.
+
 ## [0.6.0] - 2026-12-02
 ### Added
 - `kb report "<qué pasó>" [--command] [--error] [--publish]`: envía un error de
