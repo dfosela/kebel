@@ -58,6 +58,40 @@ test('reviewStaged does not send lockfile contents to the reviewer but still bin
   });
 });
 
+// Issue #96: the reviewer claimed tests were broken because it never knew they pass.
+test('reviewStaged rejects without calling the AI when the project tests fail', async () => {
+  await withTempDir(async (cwd) => {
+    const runCapture = async (cmd) => (cmd === 'git' ? { stdout: 'diff\n', stderr: '' } : assert.fail('AI called'));
+    const runProjectTests = async () => ({ ok: false, ran: true, reason: 'Los tests del proyecto fallan.' });
+
+    const record = await reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {}, runProjectTests });
+
+    assert.equal(record.verdict, 'rejected');
+    assert.equal(record.reviewer, 'codex');
+    assert.match(record.reason, /fallan/);
+  });
+});
+
+for (const [result, expected] of [
+  [{ ok: true, ran: true }, /Los tests del proyecto pasan \(npm test\)/],
+  [{ ok: false, ran: false }, /no tiene un script "test"/],
+]) {
+  test(`reviewStaged tells the reviewer the test status: ${expected}`, async () => {
+    await withTempDir(async (cwd) => {
+      let sent = '';
+      const runCapture = async (cmd, args, opts) => {
+        if (cmd === 'git') return { stdout: 'diff\n', stderr: '' };
+        sent = opts.input;
+        return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+      };
+
+      await reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {}, runProjectTests: async () => result });
+
+      assert.match(sent, expected);
+    });
+  });
+}
+
 test('reviewStaged reads the reviewer from .kebel/kebel.config.json when not passed explicitly', async () => {
   await withTempDir(async (cwd) => {
     await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'codex', solomon: null } }, cwd);
