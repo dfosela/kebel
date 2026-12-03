@@ -1,15 +1,26 @@
-const SOURCE_PATTERN = /^src\/(.+)\.js$/;
+const EXTENSIONS = ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'];
+const SOURCE_PATTERN = new RegExp(`^src/(.+)\\.(${EXTENSIONS.join('|')})$`);
+
+function parseSource(sourceFile) {
+  const normalized = sourceFile.replace(/\\/g, '/');
+  if (normalized.endsWith('.d.ts')) return null; // type declarations have no behavior to test
+  const match = SOURCE_PATTERN.exec(normalized);
+  return match && { base: match[1], ext: match[2] };
+}
 
 export function expectedTestPath(sourceFile) {
-  const match = SOURCE_PATTERN.exec(sourceFile.replace(/\\/g, '/'));
-  if (!match) return null;
-  return `tests/${match[1]}.test.js`;
+  const source = parseSource(sourceFile);
+  return source && `tests/${source.base}.test.${source.ext}`;
 }
+
+// A test in any supported extension counts (src/Button.jsx ↔ tests/Button.test.js).
+const hasAnyTest = (sourceFile, testFileExists) =>
+  EXTENSIONS.some((ext) => testFileExists(`tests/${parseSource(sourceFile).base}.test.${ext}`));
 
 export function evaluateTddCheck({ files, testFileExists }) {
   const missing = files
     .map((source) => ({ source, expectedTest: expectedTestPath(source) }))
-    .filter(({ expectedTest }) => expectedTest && !testFileExists(expectedTest));
+    .filter(({ source, expectedTest }) => expectedTest && !hasAnyTest(source, testFileExists));
 
   if (missing.length > 0) {
     const list = missing.map(({ source, expectedTest }) => `  - ${source} → falta ${expectedTest}`).join('\n');

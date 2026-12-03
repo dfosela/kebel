@@ -28,6 +28,23 @@ test('expectedTestPath returns null for files outside src/ or non-.js files', ()
   assert.equal(expectedTestPath('src/foo.json'), null);
 });
 
+// Issue #93: only .js was paired, so React (.jsx) and TypeScript projects had no TDD gate.
+test('expectedTestPath covers jsx, ts, tsx, mjs and cjs sources, but not type declarations', () => {
+  assert.equal(expectedTestPath('src/App.tsx'), 'tests/App.test.tsx');
+  assert.equal(expectedTestPath('src/ui/Button.jsx'), 'tests/ui/Button.test.jsx');
+  assert.equal(expectedTestPath('src/api.ts'), 'tests/api.test.ts');
+  assert.equal(expectedTestPath('src/cli.mjs'), 'tests/cli.test.mjs');
+  assert.equal(expectedTestPath('src/types.d.ts'), null);
+});
+
+test('evaluateTddCheck accepts a test in any supported extension', () => {
+  const result = evaluateTddCheck({
+    files: ['src/Button.jsx', 'src/api.ts'],
+    testFileExists: (p) => ['tests/Button.test.js', 'tests/api.test.tsx'].includes(p),
+  });
+  assert.deepEqual(result, { ok: true });
+});
+
 test('evaluateTddCheck approves when every staged source file has a matching test file', () => {
   const files = ['src/foo.js', 'tests/foo.test.js', 'README.md'];
   const result = evaluateTddCheck({ files, testFileExists: (p) => files.includes(p) });
