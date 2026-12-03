@@ -97,7 +97,25 @@ export async function reviewStaged({
     });
   }
 
-  const prompt = buildReviewPrompt(diffForReviewer(diff));
+  // The tests run first: a failing suite is rejected without spending tokens,
+  // and the reviewer is told the result so it does not guess it (#96).
+  const tests = await runProjectTests({ runCapture, cwd });
+  if (tests.ran && !tests.ok) {
+    const record = {
+      diffHash,
+      reviewer: effectiveReviewer,
+      verdict: 'rejected',
+      reason: tests.reason,
+      securityFinding: false,
+      reviewedAt: new Date().toISOString(),
+    };
+    await saveVerdict(record, cwd);
+    return record;
+  }
+  const testsNote = tests.ran
+    ? 'Los tests del proyecto pasan (npm test), ya comprobado antes de esta revisión.'
+    : 'El proyecto no tiene un script "test": no se ha ejecutado ningún test.';
+  const prompt = buildReviewPrompt(diffForReviewer(diff), testsNote);
   const { args, input, shell, readOutput } = buildProviderCall(effectiveReviewer, prompt);
 
   log?.(`Revisando con ${effectiveReviewer}...`);

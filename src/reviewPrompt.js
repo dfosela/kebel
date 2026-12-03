@@ -4,7 +4,7 @@
 export const JUDGMENT_RULES = `- No rechaces una versión, paquete o API solo porque no la conoces: tus datos de entrenamiento pueden ser anteriores. Las versiones del lockfile ya están instaladas.
 - Rechaza solo si puedes señalar un problema concreto en el diff y dices en "reason" dónde está. Las sospechas o mejoras opcionales no son motivo de rechazo: si tu motivo no encuentra ningún problema, el veredicto es "approved".`;
 
-export function buildReviewPrompt(diff) {
+export function buildReviewPrompt(diff, testsNote = '') {
   return `Eres un revisor de código independiente. Revisa el siguiente diff (git diff --cached, ya extraído como texto — no necesitas ejecutar ningún comando) y decide si se aprueba para commit.
 
 Reglas:
@@ -16,7 +16,7 @@ ${JUDGMENT_RULES}
 
 Responde ÚNICAMENTE con un JSON exacto de esta forma, sin texto adicional antes ni después:
 {"verdict": "approved" | "rejected", "reason": "string breve", "security_finding": true | false}
-
+${testsNote && `\n${testsNote}\n`}
 Diff a revisar:
 ${diff}
 `;
