@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summarizeDiff } from '../src/diffSummary.js';
+import { agyReply } from './helpers/agyReply.js';
 
-test('summarizeDiff sends the prompt as an argv element for providers that require it that way', async () => {
+test('summarizeDiff reads agy answer from its stream-json result', async () => {
   const runCapture = async (cmd, args, opts) => {
     assert.equal(cmd, 'agy');
-    assert.equal(opts.input, undefined);
-    assert.match(args[args.length - 1], /resumen/i);
-    return { stdout: '  Este diff añade X.  \n', stderr: '' };
+    assert.match(opts.input, /resumen/i);
+    return { stdout: agyReply('  Este diff añade X.  \n'), stderr: '' };
   };
 
   const summary = await summarizeDiff({ runCapture, provider: 'agy', diff: 'diff --git a/x b/x\n+hi\n' });

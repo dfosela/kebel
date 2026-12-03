@@ -98,7 +98,7 @@ export async function reviewStaged({
   }
 
   const prompt = buildReviewPrompt(diffForReviewer(diff));
-  const { args, input, shell } = buildProviderCall(effectiveReviewer, prompt);
+  const { args, input, shell, readOutput } = buildProviderCall(effectiveReviewer, prompt);
 
   log?.(`Revisando con ${effectiveReviewer}...`);
   const { stdout } = await runCapture(effectiveReviewer, args, {
@@ -107,7 +107,7 @@ export async function reviewStaged({
     shell,
     input,
   });
-  const { verdict, reason, securityFinding } = parseVerdict(stdout);
+  const { verdict, reason, securityFinding } = parseVerdict(readOutput(stdout));
 
   const record = {
     diffHash,

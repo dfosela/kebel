@@ -4,9 +4,9 @@ import { getProviderInvocation, buildProviderCall } from '../src/providerArgs.js
 
 test('claude/codex/gemini take the prompt via stdin through a .cmd shim, needing a shell to launch it on Windows', () => {
   for (const provider of ['claude', 'codex', 'gemini']) {
-    const invocation = getProviderInvocation(provider, { platform: 'win32' });
-    assert.equal(invocation.promptVia, 'stdin');
-    assert.equal(invocation.shell, true);
+    const call = buildProviderCall(provider, 'ping', { platform: 'win32' });
+    assert.equal(call.input, 'ping');
+    assert.equal(call.shell, true);
   }
   assert.deepEqual(getProviderInvocation('claude').baseArgs, ['-p']);
   assert.deepEqual(getProviderInvocation('codex').baseArgs, ['exec']);
@@ -33,11 +33,37 @@ test('gemini gets a blank -p value so its CLI accepts the stdin prompt', () => {
   assert.equal(call.input, 'ping\nmultiline');
 });
 
-test('agy takes the prompt as an argv element, spawned without a shell (real .exe, avoids cmd.exe newline truncation)', () => {
-  const invocation = getProviderInvocation('agy');
-  assert.equal(invocation.promptVia, 'arg');
-  assert.equal(invocation.shell, false);
-  assert.deepEqual(invocation.baseArgs, ['-p']);
+// Issue #91: a prompt passed as an argv element hit Windows' ~32k command-line
+// limit (spawn ENAMETOOLONG) with big diffs. agy only reads stdin in stream-json.
+test('agy gets the prompt on stdin as one stream-json message, never as an argument', () => {
+  const prompt = `revisa\n${'x'.repeat(40_000)}`;
+  const call = buildProviderCall('agy', prompt);
+
+  assert.deepEqual(call.args, ['--input-format', 'stream-json', '--output-format', 'stream-json', '-p=']);
+  assert.equal(call.shell, false);
+  assert.deepEqual(JSON.parse(call.input), { event: 'user', message: { content: prompt } });
+});
+
+test('agy output is read from its result event', () => {
+  const stdout = [
+    '{"event":"init","init":{}}',
+    '{"event":"step_update","step_update":{"text_delta":"{\\"verdict\\""}}',
+    '{"event":"result","result":{"status":"SUCCESS","response":"{\\"verdict\\": \\"approved\\"}\\n"}}',
+  ].join('\n');
+
+  assert.equal(buildProviderCall('agy', 'p').readOutput(stdout), '{"verdict": "approved"}\n');
+});
+
+test('agy output fails loudly when agy reports an error or gives no result', () => {
+  const { readOutput } = buildProviderCall('agy', 'p');
+  const failed = '{"event":"result","result":{"status":"ERROR","response":"","error":"quota exceeded"}}';
+
+  assert.throws(() => readOutput(failed), /quota exceeded/);
+  assert.throws(() => readOutput('{"event":"init"}\n'), /agy/);
+});
+
+test('the other providers output is used as is', () => {
+  assert.equal(buildProviderCall('codex', 'p').readOutput('texto\n'), 'texto\n');
 });
 
 test('agy never needs a shell, on any platform', () => {
@@ -48,16 +74,6 @@ test('agy never needs a shell, on any platform', () => {
 
 test('getProviderInvocation throws for an unknown provider', () => {
   assert.throws(() => getProviderInvocation('nope'), /nope/);
-});
-
-// Regression coverage for a real audit finding (2026-11-02): the same
-// "args/input from invocation.promptVia" logic was duplicated verbatim
-// across review.js, solomon.js, diffSummary.js and doctor.js.
-test('buildProviderCall puts the prompt as an argv element when promptVia is "arg"', () => {
-  const call = buildProviderCall('agy', 'hola');
-  assert.deepEqual(call.args, ['-p', 'hola']);
-  assert.equal(call.input, undefined);
-  assert.equal(call.shell, false);
 });
 
 test('buildProviderCall puts the prompt on stdin, leaving args as the bare baseArgs, when promptVia is "stdin"', () => {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { checkProvider, runDoctor } from '../src/doctor.js';
 import { saveConfig } from '../src/kebelConfig.js';
+import { agyReply } from './helpers/agyReply.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-doctor-'));
@@ -92,7 +93,7 @@ test('runDoctor checks git, every assigned role and squeezr when config exists',
       if (cmd === 'git' || cmd === 'claude' || cmd === 'agy' || cmd === 'squeezr') return;
       throw new Error('not found');
     };
-    const runCapture = async () => ({ stdout: 'pong', stderr: '' });
+    const runCapture = async (cmd) => ({ stdout: cmd === 'agy' ? agyReply('pong') : 'pong', stderr: '' });
 
     const result = await runDoctor({ run, runCapture, cwd });
 
