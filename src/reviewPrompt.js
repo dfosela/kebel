@@ -1,3 +1,9 @@
+// Shared by the reviewer and solomon: real rejections seen in the field were a
+// version newer than the model's training data (#101) and a "rejected" whose own
+// reason found no problem (#97).
+export const JUDGMENT_RULES = `- No rechaces una versión, paquete o API solo porque no la conoces: tus datos de entrenamiento pueden ser anteriores. Las versiones del lockfile ya están instaladas.
+- Rechaza solo si puedes señalar un problema concreto en el diff y dices en "reason" dónde está. Las sospechas o mejoras opcionales no son motivo de rechazo: si tu motivo no encuentra ningún problema, el veredicto es "approved".`;
+
 export function buildReviewPrompt(diff) {
   return `Eres un revisor de código independiente. Revisa el siguiente diff (git diff --cached, ya extraído como texto — no necesitas ejecutar ningún comando) y decide si se aprueba para commit.
 
@@ -6,6 +12,7 @@ Reglas:
 - Si encuentras un problema de seguridad real (secretos, inyección, vulnerabilidad explotable), marca "security_finding": true y "verdict": "rejected".
 - Si el diff es correcto, responde "verdict": "approved".
 - Si tiene un problema real no relacionado con seguridad, responde "verdict": "rejected" explicando el motivo en "reason".
+${JUDGMENT_RULES}
 
 Responde ÚNICAMENTE con un JSON exacto de esta forma, sin texto adicional antes ni después:
 {"verdict": "approved" | "rejected", "reason": "string breve", "security_finding": true | false}
