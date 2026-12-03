@@ -4,13 +4,16 @@ import { slugify } from './adrFormat.js';
 
 export const CARD_STATUSES = ['pending', 'running', 'done', 'skipped'];
 
+const OPTION_FLAGS = new Map([['--id', 'id'], ['--before', 'before'], ['--after', 'after']]);
+
 export function parseCardAddArgs(args) {
-  const result = { title: '', id: '' };
+  const result = { title: '', id: '', before: '', after: '' };
   const titleParts = [];
   let i = 0;
   while (i < args.length) {
-    if (args[i] === '--id') {
-      result.id = args[i + 1] ?? '';
+    const option = OPTION_FLAGS.get(args[i]);
+    if (option) {
+      result[option] = args[i + 1] ?? '';
       i += 2;
       continue;
     }
@@ -21,7 +24,22 @@ export function parseCardAddArgs(args) {
   return result;
 }
 
-export async function addCard({ title, id, cwd = process.cwd(), now = () => new Date() }) {
+// Puts `card` right before or after the card `before`/`after`; with neither, at the end.
+function placeCard(cards, card, { before, after, required = false }) {
+  if (before && after) throw new Error('Usa --before o --after, no los dos a la vez.');
+  const reference = before || after;
+  if (!reference) {
+    if (required) throw new Error('Indica dónde va con --before o --after <id>.');
+    return [...cards, card];
+  }
+  if (reference === card.id) throw new Error('Una card no se puede colocar respecto a sí misma.');
+  const index = cards.findIndex((other) => other.id === reference);
+  if (index === -1) throw new Error(`No existe ninguna card con id "${reference}".`);
+  const at = before ? index : index + 1;
+  return [...cards.slice(0, at), card, ...cards.slice(at)];
+}
+
+export async function addCard({ title, id, before, after, cwd = process.cwd(), now = () => new Date() }) {
   await syncTasks({ cwd, now });
   const cards = await loadCards(cwd);
   const cardId = id || slugify(title);
@@ -32,7 +50,18 @@ export async function addCard({ title, id, cwd = process.cwd(), now = () => new 
     throw new Error(`Ya existe una card con id "${cardId}".`);
   }
   const card = { id: cardId, title, status: 'pending', createdAt: now().toISOString() };
-  await saveCards([...cards, card], cwd);
+  await saveCards(placeCard(cards, card, { before, after }), cwd);
+  await writeTasks({ cwd });
+  return card;
+}
+
+export async function reorderCard({ id, before, after, cwd = process.cwd() }) {
+  await syncTasks({ cwd });
+  const cards = await loadCards(cwd);
+  const card = cards.find((other) => other.id === id);
+  if (!card) throw new Error(`No existe ninguna card con id "${id}".`);
+  const rest = cards.filter((other) => other.id !== id);
+  await saveCards(placeCard(rest, card, { before, after, required: true }), cwd);
   await writeTasks({ cwd });
   return card;
 }

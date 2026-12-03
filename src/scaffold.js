@@ -19,6 +19,8 @@ const TASKS_RULES = `${TASKS_RULES_MARKER}
 4. Si una tarea no está clara, o dudas del orden, pregunta a tu usuario antes de seguir.
 5. Si el usuario te pide algo nuevo en el chat, regístralo como tarea con \`kb card add\` y, si no es
    obvio dónde va en el orden, pregúntaselo.
+6. Para colocar una tarea en su sitio usa \`--before <id>\` o \`--after <id>\`: en \`kb card add\` al
+   crearla, o con \`kb card move <id> --before <id>\` para reordenar una que ya existe.
 `;
 
 export const REPORT_RULES_MARKER = '<!-- kebel:report -->';
