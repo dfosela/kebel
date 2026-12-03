@@ -16,6 +16,7 @@ import {
   addCard as defaultAddCard,
   listCards as defaultListCards,
   moveCard as defaultMoveCard,
+  reorderCard as defaultReorderCard,
   parseCardAddArgs,
 } from './card.js';
 import { runDoctor as defaultRunDoctor } from './doctor.js';
@@ -36,11 +37,13 @@ Commands:
   adr add <title> [--context ...] [--decision ...] [--consequences ...]
                   Record a lightweight ADR under .kebel/adrs/
   adr list        List the recorded ADRs
-  card add <title> [--id <id>]
-                  Track a new card under .kebel/cards.json (pending by default)
-  card list       List every tracked card, in the order they were added
+  card add <title> [--id <id>] [--before <id> | --after <id>]
+                  Track a new card under .kebel/cards.json (pending, at the end unless placed)
+  card list       List every tracked card, in order
   card move <id> <status>
                   Move a card to pending/running/done/skipped
+  card move <id> --before <id> | --after <id>
+                  Reorder a card without changing its status
   card sync       Pick up hand edits and the queue in TASKS.md, and list the tasks to review
   report "<what happened>" [--command "<cmd>"] [--error "<error>"] [--publish]
                   Report a Kebel bug: shows it without personal data and a prefilled GitHub link;
@@ -75,6 +78,7 @@ export async function runCli(
     addCard = defaultAddCard,
     listCards = defaultListCards,
     moveCard = defaultMoveCard,
+    reorderCard = defaultReorderCard,
     runDoctor = defaultRunDoctor,
     syncTasks = defaultSyncTasks,
     addMissingRules = defaultAddMissingRules,
@@ -166,13 +170,13 @@ export async function runCli(
     }
   }
   if (argv[0] === 'card' && argv[1] === 'add') {
-    const { title, id } = parseCardAddArgs(argv.slice(2));
+    const { title, id, before, after } = parseCardAddArgs(argv.slice(2));
     if (!title) {
-      log('Error: falta el título de la card. Uso: kb card add "<título>" [--id "<id>"]');
+      log('Error: falta el título de la card. Uso: kb card add "<título>" [--id "<id>"] [--before|--after <id>]');
       return 1;
     }
     try {
-      const card = await addCard({ title, id: id || undefined });
+      const card = await addCard({ title, id: id || undefined, before: before || undefined, after: after || undefined });
       log(`Card creada: ${card.id} [${card.status}] ${card.title}`);
       return 0;
     } catch (error) {
@@ -202,6 +206,18 @@ export async function runCli(
         log('varias líneas con su propio id, quita "(por revisar)", ordénalas en Pendiente y vuelve a');
         log('ejecutar kb card sync. Si alguna no está clara, pregunta a tu usuario antes.');
       }
+      return 0;
+    } catch (error) {
+      log(`Error: ${error.message}`);
+      return 1;
+    }
+  }
+  if (argv[0] === 'card' && argv[1] === 'move' && ['--before', '--after'].includes(argv[3])) {
+    const [, , id, flag, reference] = argv;
+    try {
+      const options = flag === '--before' ? { before: reference } : { after: reference };
+      const card = await reorderCard({ id, before: undefined, after: undefined, ...options });
+      log(`${card.id} movida ${flag === '--before' ? 'antes de' : 'después de'} ${reference}`);
       return 0;
     } catch (error) {
       log(`Error: ${error.message}`);

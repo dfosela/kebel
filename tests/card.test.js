@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { addCard, listCards, moveCard, parseCardAddArgs, CARD_STATUSES } from '../src/card.js';
+import { addCard, listCards, moveCard, reorderCard, parseCardAddArgs, CARD_STATUSES } from '../src/card.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-card-'));
@@ -110,4 +110,49 @@ test('parseCardAddArgs defaults id to empty when not given', () => {
   const result = parseCardAddArgs(['kb', 'doctor']);
   assert.equal(result.title, 'kb doctor');
   assert.equal(result.id, '');
+});
+
+// Issue #98: a task found mid-project could only go to the end of Pendiente.
+const ids = async (cwd) => (await listCards({ cwd })).map((card) => card.id);
+
+test('addCard places the new card before or after another one', async () => {
+  await withTempDir(async (cwd) => {
+    await addCard({ title: 'a', cwd });
+    await addCard({ title: 'c', cwd });
+    await addCard({ title: 'b', cwd, before: 'c' });
+    await addCard({ title: 'd', cwd, after: 'c' });
+    assert.deepEqual(await ids(cwd), ['a', 'b', 'c', 'd']);
+  });
+});
+
+test('reorderCard moves a card before or after another one without changing its status', async () => {
+  await withTempDir(async (cwd) => {
+    // TASKS.md groups cards by status: the order that matters is within Pendiente.
+    for (const title of ['a', 'b', 'c']) await addCard({ title, cwd });
+
+    await reorderCard({ id: 'c', before: 'a', cwd });
+    assert.deepEqual(await ids(cwd), ['c', 'a', 'b']);
+    await reorderCard({ id: 'c', after: 'b', cwd });
+    assert.deepEqual(await ids(cwd), ['a', 'b', 'c']);
+    assert.ok((await listCards({ cwd })).every((card) => card.status === 'pending'));
+  });
+});
+
+test('placing a card fails clearly with an unknown reference, both options, or itself', async () => {
+  await withTempDir(async (cwd) => {
+    await addCard({ title: 'a', cwd });
+    await assert.rejects(addCard({ title: 'b', cwd, before: 'zzz' }), /zzz/);
+    await assert.rejects(addCard({ title: 'b', cwd, before: 'a', after: 'a' }), /--before o --after/);
+    await assert.rejects(reorderCard({ id: 'a', before: 'a', cwd }), /sí misma/);
+    await assert.rejects(reorderCard({ id: 'a', cwd }), /--before o --after/);
+  });
+});
+
+test('parseCardAddArgs reads --before and --after', () => {
+  assert.deepEqual(parseCardAddArgs(['x', 'y', '--before', 'b']), { title: 'x y', id: '', before: 'b', after: '' });
+  assert.deepEqual(parseCardAddArgs(['x', '--after', 'a', '--id', 'i']), { title: 'x', id: 'i', before: '', after: 'a' });
+});
+
+test('parseCardAddArgs keeps title words that are object property names', () => {
+  assert.equal(parseCardAddArgs(['Fix', 'constructor', 'toString', 'bug']).title, 'Fix constructor toString bug');
 });

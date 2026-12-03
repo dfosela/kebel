@@ -74,6 +74,29 @@ test('kb init reports a bad --roles or an init failure as a clear error, exit 1'
   assert.match(written, /✗ "gemini" no está disponible/);
 });
 
+test('kb card add and kb card move take --before/--after to choose the position', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  const calls = [];
+  const addCard = async (opts) => {
+    calls.push(['add', opts]);
+    return { id: opts.id, status: 'pending', title: opts.title };
+  };
+  const reorderCard = async (opts) => {
+    calls.push(['reorder', opts]);
+    return { id: opts.id, status: 'pending' };
+  };
+
+  assert.equal(await runCli(['card', 'add', 'Nueva', '--id', 'n', '--before', 'b'], { version: '0', stdout, addCard }), 0);
+  assert.equal(await runCli(['card', 'move', 'n', '--after', 'c'], { version: '0', stdout, reorderCard }), 0);
+
+  assert.deepEqual(calls, [
+    ['add', { title: 'Nueva', id: 'n', before: 'b', after: undefined }],
+    ['reorder', { id: 'n', before: undefined, after: 'c' }],
+  ]);
+  assert.match(written, /n movida después de c/);
+});
+
 test('kb card sync lists the tasks to review with what to do, or just confirms when there are none', async () => {
   let written = '';
   const stdout = { write: (s) => { written += s; } };
@@ -370,7 +393,7 @@ test('kb card add delegates to the injected addCard with the parsed title and id
   });
 
   assert.equal(code, 0);
-  assert.deepEqual(calls, [{ title: 'kb doctor', id: 'kb-doctor' }]);
+  assert.deepEqual(calls, [{ title: 'kb doctor', id: 'kb-doctor', before: undefined, after: undefined }]);
   assert.match(written, /kb-doctor/);
 });
 
