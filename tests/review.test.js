@@ -92,6 +92,35 @@ for (const [result, expected] of [
   });
 }
 
+test('reviewStaged stops on the base branch before running tests or calling the AI', async () => {
+  await withTempDir(async (cwd) => {
+    await saveConfig({ version: 1, baseBranch: 'main', roles: { coder: 'claude', reviewer: 'codex', solomon: null } }, cwd);
+    const runCapture = async (cmd, args) => {
+      if (cmd === 'git' && args[0] === 'symbolic-ref') return { stdout: 'main\n', stderr: '' };
+      if (cmd === 'git') return { stdout: 'diff\n', stderr: '' };
+      return assert.fail('AI called');
+    };
+    const runProjectTests = async () => assert.fail('tests run');
+
+    await assert.rejects(reviewStaged({ runCapture, cwd, log: () => {}, runProjectTests }), /rama base "main".*git checkout -b/s);
+  });
+});
+
+test('reviewStaged still reviews on a detached HEAD, which is not the base branch', async () => {
+  await withTempDir(async (cwd) => {
+    await saveConfig({ version: 1, baseBranch: 'main', roles: { coder: 'claude', reviewer: 'codex', solomon: null } }, cwd);
+    const runCapture = async (cmd, args) => {
+      if (cmd === 'git' && args[0] === 'symbolic-ref') throw new Error('fatal: ref HEAD is not a symbolic ref');
+      if (cmd === 'git') return { stdout: 'diff\n', stderr: '' };
+      return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+    };
+
+    const record = await reviewStaged({ runCapture, cwd, log: () => {}, runProjectTests: async () => ({ ok: true, ran: true }) });
+
+    assert.equal(record.verdict, 'approved');
+  });
+});
+
 test('reviewStaged reads the reviewer from .kebel/kebel.config.json when not passed explicitly', async () => {
   await withTempDir(async (cwd) => {
     await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'codex', solomon: null } }, cwd);

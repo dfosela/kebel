@@ -32,8 +32,19 @@ personales y un enlace para enviarlo. Usa \`--publish\` solo si tu usuario dice 
 queda pública en el repo de Kebel.
 `;
 
+export const BRANCH_RULES_MARKER = '<!-- kebel:branch -->';
+
+const BRANCH_RULES = `${BRANCH_RULES_MARKER}
+## Trabaja siempre en una rama
+
+El commit en la rama base se bloquea. Antes de tocar código, crea una rama para la tarea
+(\`git checkout -b <tipo>/<id-de-la-tarea>\`) y lleva los cambios a la rama base con un merge o
+una PR. \`kb review --staged\` se niega a revisar en la rama base.
+`;
+
 // Each block is appended once to a file the person already had, recognized by its marker.
 const RULE_BLOCKS = [
+  { marker: BRANCH_RULES_MARKER, text: BRANCH_RULES },
   { marker: TASKS_RULES_MARKER, text: TASKS_RULES },
   { marker: REPORT_RULES_MARKER, text: REPORT_RULES },
 ];
