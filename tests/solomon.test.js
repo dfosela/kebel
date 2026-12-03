@@ -43,6 +43,24 @@ test('runSolomon calls the configured solomon provider, parses its verdict and p
   });
 });
 
+test('runSolomon does not send lockfile contents to the arbiter', async () => {
+  await withTempDir(async (cwd) => {
+    const diff = `${DIFF}diff --git a/yarn.lock b/yarn.lock\n+huge\n`;
+    await saveVerdict({ verdict: 'rejected', reason: 'r', securityFinding: false, diffHash: hashDiff(diff) }, cwd);
+    let sent = '';
+    const runCapture = async (cmd, args, opts) => {
+      if (cmd === 'git') return { stdout: diff, stderr: '' };
+      sent = opts.input ?? args.join(' ');
+      return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+    };
+
+    await runSolomon({ runCapture, solomon: 'codex', cwd, log: () => {} });
+
+    assert.match(sent, /\+hello/);
+    assert.doesNotMatch(sent, /huge/);
+  });
+});
+
 test('runSolomon reads the solomon provider from .kebel/kebel.config.json when not passed explicitly', async () => {
   await withTempDir(async (cwd) => {
     await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'agy', solomon: 'codex' } }, cwd);

@@ -39,6 +39,24 @@ test('reviewStaged calls the configured reviewer, parses the verdict and persist
   });
 });
 
+test('reviewStaged does not send lockfile contents to the reviewer but still binds the verdict to them', async () => {
+  await withTempDir(async (cwd) => {
+    const diff = 'diff --git a/src/x.js b/src/x.js\n+code\ndiff --git a/package-lock.json b/package-lock.json\n+huge\n';
+    let sent = '';
+    const runCapture = async (cmd, args, opts) => {
+      if (cmd === 'git') return { stdout: diff, stderr: '' };
+      sent = opts.input ?? args.join(' ');
+      return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+    };
+
+    const record = await reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {} });
+
+    assert.match(sent, /\+code/);
+    assert.doesNotMatch(sent, /huge/);
+    assert.equal(record.diffHash, hashDiff(diff));
+  });
+});
+
 test('reviewStaged reads the reviewer from .kebel/kebel.config.json when not passed explicitly', async () => {
   await withTempDir(async (cwd) => {
     await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'codex', solomon: null } }, cwd);
