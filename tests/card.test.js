@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { addCard, listCards, moveCard, reorderCard, parseCardAddArgs, CARD_STATUSES } from '../src/card.js';
+import {
+  addCard,
+  listCards,
+  moveCard,
+  reorderCard,
+  removeCard,
+  resetCards,
+  parseCardAddArgs,
+  CARD_STATUSES,
+} from '../src/card.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-card-'));
@@ -151,6 +160,33 @@ test('placing a card fails clearly with an unknown reference, both options, or i
 test('parseCardAddArgs reads --before and --after', () => {
   assert.deepEqual(parseCardAddArgs(['x', 'y', '--before', 'b']), { title: 'x y', id: '', before: 'b', after: '' });
   assert.deepEqual(parseCardAddArgs(['x', '--after', 'a', '--id', 'i']), { title: 'x', id: 'i', before: '', after: 'a' });
+});
+
+// Issue #100: there was no way to delete tasks or start the list over; emptying
+// cards.json alone made kb card sync recreate every card from TASKS.md.
+test('removeCard deletes the card and its TASKS.md line, and sync does not bring it back', async () => {
+  await withTempDir(async (cwd) => {
+    await addCard({ title: 'a', cwd });
+    await addCard({ title: 'b', cwd });
+
+    await removeCard({ id: 'a', cwd });
+
+    assert.deepEqual(await ids(cwd), ['b']);
+    assert.doesNotMatch(await readFile(path.join(cwd, 'TASKS.md'), 'utf8'), /`a`/);
+    await assert.rejects(removeCard({ id: 'a', cwd }), /No existe ninguna card con id "a"/);
+  });
+});
+
+test('resetCards empties the cards and TASKS.md for good', async () => {
+  await withTempDir(async (cwd) => {
+    await addCard({ title: 'a', cwd });
+    await moveCard({ id: 'a', status: 'done', cwd });
+
+    await resetCards({ cwd });
+
+    assert.deepEqual(await ids(cwd), []);
+    assert.match(await readFile(path.join(cwd, 'TASKS.md'), 'utf8'), /## Pendiente/);
+  });
 });
 
 test('parseCardAddArgs keeps title words that are object property names', () => {
