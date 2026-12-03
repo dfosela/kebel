@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   buildScaffoldContent,
   writeScaffoldFiles,
+  addMissingRules,
   SCAFFOLD_FILENAMES,
   TASKS_RULES_MARKER,
   REPORT_RULES_MARKER,
@@ -66,6 +67,22 @@ test('the scaffold asks the AI to offer kb report when kebel fails, publishing o
   assert.match(content, /Si un comando `kb` falla/);
   assert.match(content, /kb report "<qué pasó>"/);
   assert.match(content, /--publish` solo si tu usuario dice que sí/);
+});
+
+// Issue #95: projects that updated Kebel kept the old rules, because only kb init added them.
+test('addMissingRules appends the missing rule blocks to existing files only, once', async () => {
+  await withTempDir(async (cwd) => {
+    await writeFile(path.join(cwd, 'CLAUDE.md'), `mío\n${TASKS_RULES_MARKER}\n`, 'utf8');
+
+    assert.deepEqual(await addMissingRules({ cwd }), ['CLAUDE.md']);
+    assert.deepEqual(await addMissingRules({ cwd }), []);
+
+    const content = await readFile(path.join(cwd, 'CLAUDE.md'), 'utf8');
+    assert.match(content, /^mío\n/);
+    assert.equal(content.split(TASKS_RULES_MARKER).length, 2);
+    assert.equal(content.split(REPORT_RULES_MARKER).length, 2);
+    await assert.rejects(readFile(path.join(cwd, 'AGENTS.md'), 'utf8'), { code: 'ENOENT' });
+  });
 });
 
 // Issue #94: branch-first was only discovered when the commit failed.
