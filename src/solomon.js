@@ -1,4 +1,4 @@
-import { hashDiff, getStagedDiff } from './diff.js';
+import { hashDiff, getStagedDiff, diffForReviewer } from './diff.js';
 import { buildSolomonPrompt } from './solomonPrompt.js';
 import { buildProviderCall } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
@@ -38,7 +38,7 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
     throw new Error('El diff staged cambió desde el veredicto original. Vuelve a ejecutar "kb review --staged".');
   }
 
-  const prompt = buildSolomonPrompt({ diff, previousReason: previous.reason });
+  const prompt = buildSolomonPrompt({ diff: diffForReviewer(diff), previousReason: previous.reason });
   const { args, input, shell } = buildProviderCall(effectiveSolomon, prompt);
 
   log?.(`Arbitrando con ${effectiveSolomon}...`);

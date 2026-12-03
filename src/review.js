@@ -1,4 +1,4 @@
-import { hashDiff, getStagedDiff } from './diff.js';
+import { hashDiff, getStagedDiff, diffForReviewer } from './diff.js';
 import { buildReviewPrompt } from './reviewPrompt.js';
 import { buildProviderCall } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
@@ -36,7 +36,7 @@ async function reviewAsHuman({
   let summary = '(no se pudo generar un resumen automático)';
   if (coder) {
     try {
-      summary = await summarizeDiff({ runCapture, cwd, provider: coder, diff });
+      summary = await summarizeDiff({ runCapture, cwd, provider: coder, diff: diffForReviewer(diff) });
     } catch {
       // un resumen fallido nunca bloquea el criterio del humano: sigue adelante con el aviso por defecto
     }
@@ -97,7 +97,7 @@ export async function reviewStaged({
     });
   }
 
-  const prompt = buildReviewPrompt(diff);
+  const prompt = buildReviewPrompt(diffForReviewer(diff));
   const { args, input, shell } = buildProviderCall(effectiveReviewer, prompt);
 
   log?.(`Revisando con ${effectiveReviewer}...`);
