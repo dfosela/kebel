@@ -3,7 +3,7 @@ import { buildSummaryPrompt } from './summaryPrompt.js';
 
 export async function summarizeDiff({ runCapture, cwd = process.cwd(), provider, diff }) {
   const prompt = buildSummaryPrompt(diff);
-  const { args, input, shell } = buildProviderCall(provider, prompt);
+  const { args, input, shell, readOutput } = buildProviderCall(provider, prompt);
 
   const { stdout } = await runCapture(provider, args, {
     timeoutMs: 180_000,
@@ -11,5 +11,5 @@ export async function summarizeDiff({ runCapture, cwd = process.cwd(), provider,
     shell,
     input,
   });
-  return stdout.trim();
+  return readOutput(stdout).trim();
 }

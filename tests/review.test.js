@@ -6,6 +6,7 @@ import path from 'node:path';
 import { reviewStaged } from '../src/review.js';
 import { hashDiff } from '../src/diff.js';
 import { saveConfig } from '../src/kebelConfig.js';
+import { agyReply } from './helpers/agyReply.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-review-'));
@@ -21,9 +22,9 @@ test('reviewStaged calls the configured reviewer, parses the verdict and persist
     const runCapture = async (cmd, args) => {
       if (cmd === 'git') return { stdout: 'diff --git a/x b/x\n+hello\n', stderr: '' };
       assert.equal(cmd, 'agy');
-      assert.deepEqual(args[0], '-p');
+      assert.equal(args.at(-1), '-p=');
       return {
-        stdout: '{"verdict": "approved", "reason": "looks fine", "security_finding": false}',
+        stdout: agyReply('{"verdict": "approved", "reason": "looks fine", "security_finding": false}'),
         stderr: '',
       };
     };
@@ -145,7 +146,7 @@ test('reviewing a different diff produces a different diff hash (the old verdict
         call += 1;
         return { stdout: call === 1 ? 'diff A\n' : 'diff B\n', stderr: '' };
       }
-      return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+      return { stdout: agyReply('{"verdict": "approved", "reason": "ok", "security_finding": false}'), stderr: '' };
     };
 
     const first = await reviewStaged({ runCapture, reviewer: 'agy', cwd, log: () => {} });

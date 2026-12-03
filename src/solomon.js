@@ -39,7 +39,7 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
   }
 
   const prompt = buildSolomonPrompt({ diff: diffForReviewer(diff), previousReason: previous.reason });
-  const { args, input, shell } = buildProviderCall(effectiveSolomon, prompt);
+  const { args, input, shell, readOutput } = buildProviderCall(effectiveSolomon, prompt);
 
   log?.(`Arbitrando con ${effectiveSolomon}...`);
   const { stdout } = await runCapture(effectiveSolomon, args, {
@@ -48,7 +48,7 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
     shell,
     input,
   });
-  const { verdict, reason, securityFinding } = parseVerdict(stdout);
+  const { verdict, reason, securityFinding } = parseVerdict(readOutput(stdout));
 
   const record = {
     diffHash,

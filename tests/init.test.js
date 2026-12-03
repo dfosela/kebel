@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runInit } from '../src/init.js';
 import { chooseRoles } from '../src/rolePicker.js';
+import { agyReply } from './helpers/agyReply.js';
+
+const pong = (cmd) => ({ stdout: cmd === 'agy' ? agyReply('pong') : 'pong', stderr: '' });
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-init-'));
@@ -30,7 +33,7 @@ test('runInit detects providers, assigns roles, writes config, runs Squeezr setu
     };
     const runCapture = async (cmd, args) => {
       if (cmd === 'git' && args[0] === 'symbolic-ref') return { stdout: 'main\n', stderr: '' };
-      if (cmd === 'claude' || cmd === 'agy') return { stdout: 'pong', stderr: '' };
+      if (cmd === 'claude' || cmd === 'agy') return pong(cmd);
       throw new Error(`unexpected runCapture call: ${cmd} ${args.join(' ')}`);
     };
     const squeezrCalls = [];
@@ -235,7 +238,7 @@ test('runInit lets the person pick the AI for each role', async () => {
     };
     const runCapture = async (cmd, args) => {
       if (cmd === 'git' && args[0] === 'symbolic-ref') return { stdout: 'main\n', stderr: '' };
-      if (installed.includes(cmd)) return { stdout: 'pong', stderr: '' };
+      if (installed.includes(cmd)) return pong(cmd);
       throw new Error(`unexpected runCapture call: ${cmd} ${args.join(' ')}`);
     };
     const replies = ['', 'agy', ''];

@@ -22,10 +22,10 @@ export async function checkProvider({ provider, run, runCapture }) {
     return { provider, ok: false, reason: 'binario no encontrado en PATH' };
   }
 
-  const { args, input, shell } = buildProviderCall(provider, PING_PROMPT);
+  const { args, input, shell, readOutput } = buildProviderCall(provider, PING_PROMPT);
 
   try {
-    await runCapture(provider, args, { timeoutMs: 60_000, shell, input });
+    readOutput((await runCapture(provider, args, { timeoutMs: 60_000, shell, input })).stdout);
     return { provider, ok: true };
   } catch (error) {
     const detail = [error.stderr, error.stdout, error.message].filter(Boolean).join('\n');
