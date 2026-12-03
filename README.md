@@ -81,7 +81,12 @@ reparte tu encargo en tareas y las hace por ese orden. Puedes editarlo a mano:
 escribe lo que quieras en "Cola del usuario", mueve líneas o marca `[x]`. Antes de
 cada tarea, tu IA ejecuta `kb card sync`, recoge tus cambios, reescribe y ordena lo
 nuevo, y te pregunta lo que no esté claro. Las reglas que sigue están en el
-`AGENTS.md`/`CLAUDE.md` que crea `kb init`.
+`AGENTS.md`/`CLAUDE.md` que crea `kb init`; al actualizar Kebel, `kb card sync`
+les añade las reglas nuevas.
+
+Para colocar una tarea en su sitio: `kb card add "<título>" --before <id>` (o
+`--after`), o `kb card move <id> --before <id>`. Para borrar una:
+`kb card remove <id>`. Para empezar la lista de cero: `kb card reset`.
 
 ## Versionado
 
