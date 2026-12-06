@@ -1,6 +1,6 @@
 import { hashDiff, getStagedDiff, diffForReviewer } from './diff.js';
 import { buildReviewPrompt } from './reviewPrompt.js';
-import { buildProviderCall } from './providerArgs.js';
+import { runProvider } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
 import { saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
@@ -127,16 +127,9 @@ export async function reviewStaged({
     ? 'Los tests del proyecto pasan (npm test), ya comprobado antes de esta revisión.'
     : 'El proyecto no tiene un script "test": no se ha ejecutado ningún test.';
   const prompt = buildReviewPrompt(diffForReviewer(diff), testsNote);
-  const { args, input, shell, readOutput } = buildProviderCall(effectiveReviewer, prompt);
-
   log?.(`Revisando con ${effectiveReviewer}...`);
-  const { stdout } = await runCapture(effectiveReviewer, args, {
-    timeoutMs: 180_000,
-    cwd,
-    shell,
-    input,
-  });
-  const { verdict, reason, securityFinding } = parseVerdict(readOutput(stdout));
+  const answer = await runProvider({ runCapture, provider: effectiveReviewer, prompt, cwd });
+  const { verdict, reason, securityFinding } = parseVerdict(answer);
 
   const record = {
     diffHash,

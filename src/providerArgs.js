@@ -26,7 +26,8 @@ function readAgyResult(stdout) {
 
 const PROVIDERS = {
   claude: { baseArgs: ['-p'], shellOnlyOnWindows: true },
-  codex: { baseArgs: ['exec'], shellOnlyOnWindows: true },
+  // codex rejects a turn over this many characters (input_too_large).
+  codex: { baseArgs: ['exec'], shellOnlyOnWindows: true, maxInputChars: 1_048_576 },
   // Gemini CLI rejects a bare `-p`; its value is appended to stdin, so a blank one is neutral.
   gemini: { baseArgs: ['-p', ' '], shellOnlyOnWindows: true },
   agy: {
@@ -42,8 +43,33 @@ export function getProviderInvocation(provider, { platform = process.platform } 
   if (!config) {
     throw new Error(`Proveedor de IA desconocido: "${provider}".`);
   }
-  const { shellOnlyOnWindows, encodeInput = asIs, readOutput = asIs, baseArgs } = config;
-  return { baseArgs, encodeInput, readOutput, shell: shellOnlyOnWindows && platform === 'win32' };
+  const { shellOnlyOnWindows, encodeInput = asIs, readOutput = asIs, baseArgs, maxInputChars } = config;
+  return { baseArgs, encodeInput, readOutput, maxInputChars, shell: shellOnlyOnWindows && platform === 'win32' };
+}
+
+const formatCount = (n) => new Intl.NumberFormat('es-ES', { useGrouping: 'always' }).format(n);
+const lastLine = (text = '') => text.split('\n').map((line) => line.trim()).filter(Boolean).at(-1);
+
+// Runs one prompt through a provider and returns its answer text. A prompt over the
+// provider's limit is refused before sending it, and a failure shows the AI's own
+// last error line instead of only "exited with code 1" (#114).
+export async function runProvider({ runCapture, provider, prompt, cwd, timeoutMs = 180_000 }) {
+  const { maxInputChars } = getProviderInvocation(provider);
+  if (maxInputChars && prompt.length > maxInputChars) {
+    throw new Error(
+      `El diff es demasiado grande para ${provider}: ${formatCount(prompt.length)} caracteres ` +
+        `(máximo ${formatCount(maxInputChars)}). Parte el commit en varios más pequeños ` +
+        '(git restore --staged y git add por partes), o deja fuera archivos generados (builds, datos, snapshots).',
+    );
+  }
+  const { args, input, shell, readOutput } = buildProviderCall(provider, prompt);
+  try {
+    const { stdout } = await runCapture(provider, args, { timeoutMs, cwd, shell, input });
+    return readOutput(stdout);
+  } catch (error) {
+    const detail = lastLine(error.stderr) ?? lastLine(error.stdout) ?? error.message;
+    throw new Error(`${provider} falló: ${detail}`);
+  }
 }
 
 // Every provider reads the prompt from stdin; readOutput turns its stdout into the answer text.
