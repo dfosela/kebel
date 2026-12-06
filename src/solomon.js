@@ -1,6 +1,6 @@
 import { hashDiff, getStagedDiff, diffForReviewer } from './diff.js';
 import { buildSolomonPrompt } from './solomonPrompt.js';
-import { buildProviderCall } from './providerArgs.js';
+import { runProvider } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
 import { loadVerdict, saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
@@ -39,16 +39,9 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
   }
 
   const prompt = buildSolomonPrompt({ diff: diffForReviewer(diff), previousReason: previous.reason });
-  const { args, input, shell, readOutput } = buildProviderCall(effectiveSolomon, prompt);
-
   log?.(`Arbitrando con ${effectiveSolomon}...`);
-  const { stdout } = await runCapture(effectiveSolomon, args, {
-    timeoutMs: 180_000,
-    cwd,
-    shell,
-    input,
-  });
-  const { verdict, reason, securityFinding } = parseVerdict(readOutput(stdout));
+  const answer = await runProvider({ runCapture, provider: effectiveSolomon, prompt, cwd });
+  const { verdict, reason, securityFinding } = parseVerdict(answer);
 
   const record = {
     diffHash,

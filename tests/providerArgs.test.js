@@ -1,6 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getProviderInvocation, buildProviderCall } from '../src/providerArgs.js';
+import { getProviderInvocation, buildProviderCall, runProvider } from '../src/providerArgs.js';
+
+// Issue #114: a 1.9M-character diff only showed "codex exec exited with code 1".
+test('runProvider refuses a prompt over the provider limit before sending it, saying how to split', async () => {
+  const runCapture = async () => assert.fail('sent to codex');
+  await assert.rejects(
+    runProvider({ runCapture, provider: 'codex', prompt: 'x'.repeat(1_048_577) }),
+    /demasiado grande para codex: 1\.048\.577 caracteres \(máximo 1\.048\.576\).*Parte el commit/s,
+  );
+});
+
+test('runProvider returns the answer text and shows the real error when the AI fails', async () => {
+  const ok = async () => ({ stdout: 'respuesta', stderr: '' });
+  assert.equal(await runProvider({ runCapture: ok, provider: 'claude', prompt: 'p' }), 'respuesta');
+
+  const failing = async () => {
+    throw Object.assign(new Error('codex exec exited with code 1'), { stderr: 'banner\nturn/start failed: input_too_large\n' });
+  };
+  await assert.rejects(runProvider({ runCapture: failing, provider: 'codex', prompt: 'p' }), /codex falló: turn\/start failed: input_too_large/);
+});
 
 test('claude/codex/gemini take the prompt via stdin through a .cmd shim, needing a shell to launch it on Windows', () => {
   for (const provider of ['claude', 'codex', 'gemini']) {
