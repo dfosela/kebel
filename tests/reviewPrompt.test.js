@@ -14,6 +14,13 @@ test('review and solomon prompts forbid rejecting a version or package just for 
   }
 });
 
+test('review and solomon prompts ask for a reason and a list of problems with where, what and fix', () => {
+  for (const prompt of prompts) {
+    assert.match(prompt, /"issues": \[\{"where": "archivo:línea", "problem": "qué falla", "fix": "cómo arreglarlo"\}\]/);
+    assert.match(prompt, /"reason" es obligatorio/);
+  }
+});
+
 // Issue #97: codex answered "rejected" with a reason that found no problem at all.
 test('review and solomon prompts only allow a rejection that names a concrete problem', () => {
   for (const prompt of prompts) {
