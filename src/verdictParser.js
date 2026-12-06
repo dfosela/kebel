@@ -55,16 +55,40 @@ function parseFreeTextVerdict(text) {
   };
 }
 
+function describeIssue(issue) {
+  if (issue === null || typeof issue !== 'object') return `- ${String(issue).trim()}`;
+  const { where, problem, fix } = issue;
+  return `- ${where ? `${where}: ` : ''}${problem ?? '(sin descripción)'}${fix ? ` → ${fix}` : ''}`;
+}
+
+// Every verdict explains itself, so the person knows how to act (#113). A rejection
+// whose own problem list is explicitly empty found nothing concrete: it counts as an
+// approval with the reviewer's explanation kept. A missing list never does — that
+// stays a rejection — and a security finding always blocks.
+function fromJsonVerdict(candidate) {
+  const reason = typeof candidate.reason === 'string' ? candidate.reason.trim() : '';
+  if (!reason) {
+    throw new Error('El reviewer dio un veredicto sin explicación ("reason" vacío): repite la revisión.');
+  }
+  const securityFinding = candidate.security_finding ?? false;
+  const issues = Array.isArray(candidate.issues) ? candidate.issues : null;
+  if (candidate.verdict === 'rejected' && issues?.length === 0 && !securityFinding) {
+    return {
+      verdict: 'approved',
+      reason: `El reviewer rechazó, pero no señaló ningún problema concreto. Su motivo: ${reason}`,
+      securityFinding,
+    };
+  }
+  const details = issues?.length ? `\n${issues.map(describeIssue).join('\n')}` : '';
+  return { verdict: candidate.verdict, reason: `${reason}${details}`, securityFinding };
+}
+
 export function parseVerdict(rawOutput) {
   const candidates = extractJsonObjects(rawOutput);
   for (let i = candidates.length - 1; i >= 0; i--) {
     const candidate = candidates[i];
     if (candidate && (candidate.verdict === 'approved' || candidate.verdict === 'rejected')) {
-      return {
-        verdict: candidate.verdict,
-        reason: candidate.reason ?? '',
-        securityFinding: candidate.security_finding ?? false,
-      };
+      return fromJsonVerdict(candidate);
     }
   }
 

@@ -1,4 +1,4 @@
-import { JUDGMENT_RULES } from './reviewPrompt.js';
+import { JUDGMENT_RULES, VERDICT_FORMAT } from './reviewPrompt.js';
 
 export function buildSolomonPrompt({ diff, previousReason }) {
   return `Eres un árbitro independiente de terceros. Un reviewer ya rechazó este diff (git diff --cached, ya extraído como texto) con el motivo: "${previousReason}". El autor original discrepa de ese rechazo y pide arbitraje.
@@ -12,8 +12,7 @@ Reglas:
 - Si el rechazo original sí estaba justificado, responde "verdict": "rejected" explicando el motivo en "reason".
 ${JUDGMENT_RULES}
 
-Responde ÚNICAMENTE con un JSON exacto de esta forma, sin texto adicional antes ni después:
-{"verdict": "approved" | "rejected", "reason": "string breve", "security_finding": true | false}
+${VERDICT_FORMAT}
 
 Diff a arbitrar:
 ${diff}

@@ -31,6 +31,39 @@ tokens used
   });
 });
 
+// Issue #113: codex answered "rejected" with a reason that found no concrete problem.
+test('a rejection that lists no problems counts as approved, keeping the reviewer explanation', () => {
+  const output = '{"verdict": "rejected", "reason": "no se observa un fallo concreto", "issues": [], "security_finding": false}';
+  const result = parseVerdict(output);
+  assert.equal(result.verdict, 'approved');
+  assert.match(result.reason, /no señaló ningún problema concreto.*no se observa un fallo concreto/);
+});
+
+test('a security finding stays rejected even with an empty problem list', () => {
+  const output = '{"verdict": "rejected", "reason": "clave expuesta", "issues": [], "security_finding": true}';
+  assert.equal(parseVerdict(output).verdict, 'rejected');
+});
+
+test('a rejection shows each problem with where it is, what fails and how to fix it', () => {
+  const issues = [{ where: 'src/a.js:3', problem: 'divide entre cero', fix: 'comprueba el divisor' }];
+  const output = JSON.stringify({ verdict: 'rejected', reason: 'hay un fallo', issues, security_finding: false });
+  const result = parseVerdict(output);
+  assert.equal(result.verdict, 'rejected');
+  assert.match(result.reason, /hay un fallo\n- src\/a\.js:3: divide entre cero → comprueba el divisor/);
+});
+
+test('problems written as plain strings keep the rejection and are shown', () => {
+  const output = '{"verdict": "rejected", "reason": "fallo", "issues": ["src/a.js:3 divide entre cero"], "security_finding": false}';
+  const result = parseVerdict(output);
+  assert.equal(result.verdict, 'rejected');
+  assert.match(result.reason, /- src\/a\.js:3 divide entre cero/);
+});
+
+test('a JSON verdict without an explanation is an error, never a silent verdict', () => {
+  assert.throws(() => parseVerdict('{"verdict": "rejected", "issues": [{"where": "x", "problem": "y"}]}'), /explicación/);
+  assert.throws(() => parseVerdict('{"verdict": "approved", "reason": "  "}'), /explicación/);
+});
+
 test('parseVerdict normalizes a missing security_finding to false', () => {
   const result = parseVerdict('{"verdict": "approved", "reason": "ok"}');
   assert.equal(result.securityFinding, false);
