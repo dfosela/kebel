@@ -6,6 +6,17 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.7.1] - 2026-12-06
+### Fixed
+- Todo veredicto trae explicación: el revisor y solomon devuelven siempre un
+  motivo y la lista de problemas (dónde, qué falla y cómo arreglarlo), que
+  `kb review` muestra uno a uno. Un rechazo sin ningún problema concreto
+  cuenta como aprobado, con su motivo; un hallazgo de seguridad siempre
+  bloquea. Un veredicto sin motivo es un error claro.
+- Un diff demasiado grande para la IA (Codex: 1.048.576 caracteres) se avisa
+  antes de enviarlo, con su tamaño y cómo partir el commit. Si una IA falla,
+  se ve su error real en vez de solo "exited with code 1".
+
 ## [0.7.0] - 2026-12-03
 ### Added
 - `kb card add "<título>" --before <id>` / `--after <id>` y
