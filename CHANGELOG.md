@@ -6,6 +6,13 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.7.2] - 2026-12-09
+### Fixed
+- El control del commit fallaba al azar con un diff ya aprobado ("El diff
+  staged cambió desde la revisión"): una letra con tilde partida entre dos
+  trozos de la salida de git se estropeaba y cambiaba el hash. La salida se lee
+  ya como UTF-8 sin partir caracteres.
+
 ## [0.7.1] - 2026-12-06
 ### Fixed
 - Todo veredicto trae explicación: el revisor y solomon devuelven siempre un
