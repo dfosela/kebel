@@ -52,31 +52,37 @@
   <section class="block install" id="instalar">
     <div class="wrap">
       <p class="eyebrow">instalación</p>
-      <h2>Empieza en un minuto.</h2>
-      <p class="lede">Kebel se instala como paquete de npm. Solo necesitas Node y una cuenta de Claude, Gemini o ChatGPT.</p>
+      <h2>Empieza con un copia y pega.</h2>
+      <p class="lede">Pega esto en tu IA (Claude Code, Codex, Gemini, Antigravity…). Instala Kebel, te ayuda a conectar tus IAs y deja el proyecto listo. Solo te para cuando tienes que iniciar sesión o elegir algo.</p>
       <div class="install-grid">
+        <figure class="cmd cmd-paste">
+          <figcaption class="cmd-bar"><span>pega en tu IA</span><button class="copy" type="button">copiar</button></figcaption>
+          <pre><code>Instala Kebel y déjalo listo: lee https://raw.githubusercontent.com/dfosela/kebel/main/go.md y haz todo lo que dice.</code></pre>
+        </figure>
+        <p class="install-note">Necesitas Node 22.12 o superior.</p>
+        <h3 class="install-after">Qué pasa después</h3>
         <ol class="install-steps">
           <li>
             <span class="step-num">Paso 01</span>
-            <p>Instala el paquete con npm.</p>
-            <figure class="cmd">
-              <figcaption class="cmd-bar"><span>terminal</span><button class="copy" type="button">copiar</button></figcaption>
-              <pre><code><span class="prompt">$</span> npm install -g kebel-code</code></pre>
-            </figure>
+            <p>Tu IA comprueba Node y git e instala Kebel.</p>
           </li>
           <li>
             <span class="step-num">Paso 02</span>
-            <p>Conecta tus cuentas de IA. Kebel funciona con Claude, Gemini y ChatGPT. No necesitas las tres: con una ya funciona, aunque conectarlas todas te da los mejores resultados.</p>
-            <figure class="cmd">
-              <figcaption class="cmd-bar"><span>terminal</span><button class="copy" type="button">copiar</button></figcaption>
-              <pre><code><span class="prompt">$</span> kb init</code></pre>
-            </figure>
+            <p>Te ayuda a conectar tus IAs: Claude, ChatGPT, Gemini o Antigravity. Con una ya funciona; con tres, una programa, otra revisa y la tercera desempata. Tú inicias sesión y eliges qué hace cada una.</p>
           </li>
           <li>
             <span class="step-num">Paso 03</span>
-            <p>Deja caer tu primera idea en la entrada y mira cómo se organiza.</p>
+            <p>Le pides lo que quieres con tus palabras. Lo divide en tareas que ves en <code>TASKS.md</code>, y otra IA revisa cada cambio antes de guardarlo.</p>
           </li>
         </ol>
+        <details class="install-terminal">
+          <summary>¿Prefieres la terminal?</summary>
+          <figure class="cmd">
+            <figcaption class="cmd-bar"><span>terminal</span><button class="copy" type="button">copiar</button></figcaption>
+            <pre><code><span class="prompt">$</span> npm install -g kebel-code &amp;&amp; kb init</code></pre>
+          </figure>
+          <p class="install-note">En el PowerShell antiguo de Windows, cambia <code>&amp;&amp;</code> por <code>;</code>. <code>kb init</code> te pregunta lo que necesita.</p>
+        </details>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://www.npmjs.com/package/kebel-code">Ver en npm →</a>
           <a class="btn btn-ghost" href="https://github.com/dfosela/kebel#readme">Leer la documentación</a>

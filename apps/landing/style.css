@@ -214,6 +214,11 @@ h3 { font-family: var(--font-display); font-weight: 800; font-size: var(--step-1
 .install-steps li { border-top: 1px solid var(--line); padding-top: 14px; min-width: 0; }
 .install-steps .step-num { margin-bottom: 6px; }
 .install-steps p { margin: 0 0 14px; color: var(--muted); }
+.cmd-paste pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.install-note { margin: 12px 0 0; color: var(--muted); font-size: var(--step--1); }
+.install-after { margin: 44px 0 18px; }
+.install-terminal { margin-top: 32px; }
+.install-terminal summary { cursor: pointer; color: var(--muted); font-weight: 500; margin-bottom: 14px; }
 
 /* Qué es — roles */
 .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 56px; list-style: none; padding: 0; }
