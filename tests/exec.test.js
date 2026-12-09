@@ -63,6 +63,19 @@ test('runCapture rejects with a timeout error instead of hanging past the deadli
   );
 });
 
+// Issue #118: decoding each chunk on its own corrupted a multi-byte character split
+// between two chunks, so the staged diff hash changed at random and the gate failed.
+test('runCapture keeps a UTF-8 character split across two output chunks intact', async () => {
+  const script = [
+    "const [a, b] = [Buffer.from([0xc3]), Buffer.from([0xb1])];",
+    'for (const stream of [process.stdout, process.stderr]) stream.write(a);',
+    'setTimeout(() => { process.stdout.write(b); process.stderr.write(b); }, 100);',
+  ].join(' ');
+  const result = await runCapture(process.execPath, ['-e', script], { shell: false });
+  assert.equal(result.stdout, 'ñ');
+  assert.equal(result.stderr, 'ñ');
+});
+
 test('runCapture writes `input` to the child stdin when provided', async () => {
   const result = await runCapture(
     process.execPath,
