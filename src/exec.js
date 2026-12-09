@@ -71,6 +71,10 @@ export function runCapture(
     const child = spawnCommand(command, args, ['pipe', 'pipe', 'pipe'], cwd, shell);
     let stdout = '';
     let stderr = '';
+    // Decode as a stream: a multi-byte character split between two chunks must not be
+    // decoded half by half, or the staged diff (and its hash) changes at random (#118).
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
     });
