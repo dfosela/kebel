@@ -6,6 +6,26 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.8.0] - 2026-12-10
+### Added
+- Instalación con un solo copia y pega: le das a tu IA el enlace a `go.md` y ella
+  instala Kebel, te ayuda a conectar tus IAs y deja el proyecto listo. Tú solo
+  inicias sesión.
+- Si `.kebel/kebel.config.json` tiene un rol que Kebel no conoce, `kb` para y dice
+  cuál es, en qué archivo y cuáles son los válidos. En una terminal te pregunta si
+  sigues sin ese rol o paras para arreglarlo; sin terminal, para. `kb init` sigue
+  funcionando para volver a elegir los roles.
+
+### Changed
+- Los roles se llaman como castas de hormiga (la reina eres tú): hormiga obrera
+  (antes coder), hormiga portera (antes reviewer) y hormiga soldado (antes
+  solomon). `kb init --roles obrera=…,portera=…,soldado=…`. Los nombres antiguos
+  se siguen aceptando y una configuración antigua se convierte sola al leerla.
+- `kb soldado` arbitra un rechazo de la portera. `kb solomon` sigue funcionando,
+  con un aviso de que ahora es `kb soldado`.
+- `kb init` propone Antigravity (`agy`) como tercera IA, antes que Gemini: con
+  cuentas personales de Google, Gemini CLI ya no funciona.
+
 ## [0.7.2] - 2026-12-09
 ### Fixed
 - El control del commit fallaba al azar con un diff ya aprobado ("El diff
