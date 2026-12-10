@@ -12,7 +12,9 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
     effectiveSolomon = config?.roles?.soldado ?? null;
   }
   if (!effectiveSolomon) {
-    throw new Error('No hay un solomon configurado. Ejecuta "kb init" primero o pasa uno explícitamente.');
+    throw new Error(
+      'No hay una hormiga soldado configurada. Elige una con "kb init --reconfigure --roles soldado=<ia>".',
+    );
   }
 
   const previous = await loadVerdict(cwd);
@@ -24,7 +26,7 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
   }
   if (previous.securityFinding) {
     throw new Error(
-      `Hallazgo de seguridad: no se puede arbitrar, ni con Solomon. ${previous.reason}`,
+      `Hallazgo de seguridad: no se puede arbitrar, ni con la hormiga soldado. ${previous.reason}`,
     );
   }
 

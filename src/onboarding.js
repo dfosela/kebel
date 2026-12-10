@@ -8,7 +8,7 @@ Bienvenido a Kebel. Así funciona en este proyecto:
 - hormiga portera (${label(roles.portera)}): revisa cada cambio antes de que
   entre a la rama base. Sin portera, "kb review --staged" te lo pide a ti.
 - hormiga soldado (${label(roles.soldado)}): desempata solo si discrepas de un
-  rechazo de la portera ("kb solomon").
+  rechazo de la portera ("kb soldado").
 
 Las tareas están en TASKS.md: ahí ves qué se está haciendo y en qué orden, y
 puedes añadir las tuyas en "Cola del usuario". Tu IA las ordena y las mantiene

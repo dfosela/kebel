@@ -310,7 +310,19 @@ test('kb review --staged exits non-zero and prints a clear message when reviewSt
   assert.match(written, /No hay cambios staged/);
 });
 
-test('kb solomon delegates to the injected runSolomon and exits 0 on approval', async () => {
+test('kb soldado delegates to the injected runSolomon and exits 0 on approval', async () => {
+  const fakeRunSolomon = async () => ({ verdict: 'approved', reason: 'false alarm', solomon: true });
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+
+  const code = await runCli(['soldado'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
+
+  assert.equal(code, 0);
+  assert.match(written, /Veredicto de la hormiga soldado: approved/);
+  assert.doesNotMatch(written, /kb solomon/);
+});
+
+test('kb solomon still arbitrates, but says the command is now kb soldado', async () => {
   const fakeRunSolomon = async () => ({ verdict: 'approved', reason: 'false alarm', solomon: true });
   let written = '';
   const stdout = { write: (s) => { written += s; } };
@@ -318,28 +330,37 @@ test('kb solomon delegates to the injected runSolomon and exits 0 on approval', 
   const code = await runCli(['solomon'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
 
   assert.equal(code, 0);
+  assert.match(written, /"kb solomon" ahora es "kb soldado"/);
   assert.match(written, /approved/);
 });
 
-test('kb solomon exits non-zero on a sustained rejection', async () => {
+test('kb --help lists soldado and not solomon', async () => {
+  let written = '';
+  const stdout = { write: (s) => { written += s; } };
+  await runCli(['--help'], { version: '0.1.0', stdout });
+  assert.match(written, /^ {2}soldado /m);
+  assert.doesNotMatch(written, /^ {2}solomon /m);
+});
+
+test('kb soldado exits non-zero on a sustained rejection', async () => {
   const fakeRunSolomon = async () => ({ verdict: 'rejected', reason: 'rejection upheld' });
   let written = '';
   const stdout = { write: (s) => { written += s; } };
 
-  const code = await runCli(['solomon'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
+  const code = await runCli(['soldado'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
 
   assert.equal(code, 1);
   assert.match(written, /rejection upheld/);
 });
 
-test('kb solomon exits non-zero and prints a clear message when runSolomon throws (e.g. a security finding)', async () => {
+test('kb soldado exits non-zero and prints a clear message when runSolomon throws (e.g. a security finding)', async () => {
   const fakeRunSolomon = async () => {
-    throw new Error('Hallazgo de seguridad: no se puede arbitrar, ni con Solomon.');
+    throw new Error('Hallazgo de seguridad: no se puede arbitrar, ni con la hormiga soldado.');
   };
   let written = '';
   const stdout = { write: (s) => { written += s; } };
 
-  const code = await runCli(['solomon'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
+  const code = await runCli(['soldado'], { version: '0.1.0', stdout, runSolomon: fakeRunSolomon });
 
   assert.equal(code, 1);
   assert.match(written, /Hallazgo de seguridad/);
