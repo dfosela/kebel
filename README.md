@@ -52,8 +52,8 @@ infraestructura o fricción de setup:
 - **Sin lanes/worktrees aislados** — se trabaja rama a rama en el checkout
   normal.
 - **Sin roles adicionales** (planner, researcher, tester, security, triage...)
-  — solo los tres imprescindibles para la revisión cruzada: coder, reviewer,
-  solomon.
+  — solo los tres imprescindibles para la revisión cruzada: la hormiga
+  obrera, la hormiga portera y la hormiga soldado (ver [Las hormigas](#las-hormigas)).
 
 Si al construir una tarea de Kebel la implementación natural se parece a
 alguna de estas piezas más pesadas, es una señal de que se está
@@ -67,12 +67,17 @@ kb init
 ```
 
 `kb init` crea el repositorio git si no existe, enseña qué IAs detecta
-(Claude, ChatGPT/Codex, Gemini, Antigravity) y por qué falta alguna, te
+(Claude, ChatGPT/Codex, Antigravity, Gemini) y por qué falta alguna, te
 ofrece iniciar sesión o instalar las que faltan, y propone qué IA hace cada
 rol: Enter acepta la propuesta y también puedes escribir otra.
 
+Gemini CLI va la última: en diciembre de 2026, con una cuenta personal de Google,
+responde "This client is no longer supported for Gemini Code Assist for individuals"
+y pide pasarse a Antigravity. Si te sale ese mensaje, conecta Antigravity (`agy`).
+
 ¿Has añadido una IA o quieres cambiar los roles? `kb init --reconfigure`
-lo repite sobre la configuración que ya tienes.
+lo repite sobre la configuración que ya tienes. Para elegirlos tú:
+`kb init --reconfigure --roles obrera=claude,portera=codex,soldado=agy`.
 
 ### Las tareas: `TASKS.md`
 
@@ -111,15 +116,21 @@ manuales de [squeezr.es/docs/installation](https://www.squeezr.es/docs/installat
 — dejando claro que sin Squeezr el consumo de tokens será mayor, pero sin
 bloquear el resto del setup.
 
-## Roles cross-AI de este repo
+## Las hormigas
 
-Los roles de este repo están fijos, tres familias de modelo distintas:
+Kebel organiza tus IAs como un hormiguero. La reina eres tú: decides qué se
+hace y tienes la última palabra. Cada IA es una hormiga con un trabajo:
 
-- **brain/coder → Claude** — escribe el código, TDD first.
-- **reviewer → Antigravity (Gemini)** — revisa cada diff, nunca el suyo propio.
-- **solomon → Codex** — arbitra solo cuando el brain discrepa de un rechazo
-  del reviewer (`kb solomon`); su veredicto se obedece salvo en hallazgos de
-  seguridad, que nunca son overrideables.
+- **Hormiga obrera** (`obrera`) — escribe el código, con el test primero.
+- **Hormiga portera** (`portera`) — revisa cada cambio antes de que entre;
+  nunca revisa lo que ella misma escribió.
+- **Hormiga soldado** (`soldado`) — desempata solo cuando la obrera no está de
+  acuerdo con un rechazo de la portera (`kb soldado`). Su veredicto se
+  obedece, salvo en hallazgos de seguridad: esos nunca se saltan.
+
+Con tres IAs distintas (por ejemplo Claude, Codex y Antigravity) cada hormiga
+es una IA. Con menos, la que falta la cubres tú: si solo hay una, Kebel te
+enseña un resumen del cambio y te pide que lo apruebes.
 
 ## Reportar un error
 
