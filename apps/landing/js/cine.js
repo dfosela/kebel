@@ -10,8 +10,8 @@
     { t0: 0, name: "Entrada", text: "Se te cae una idea en la entrada del hormiguero." },
     { t0: 7, name: "Obreras", text: "Las obreras la bajan y la parten en trozos que puedan cargar." },
     { t0: 13, name: "Obreras", text: "Cada trozo se construye por separado, con su propia obrera." },
-    { t0: 18, name: "Centinelas", text: "Las centinelas revisan cada pieza antes de dejarla pasar." },
-    { t0: 25, name: "Árbitro", text: "Si una obrera y una centinela no se ponen de acuerdo, la árbitro decide." },
+    { t0: 18, name: "Portera", text: "La hormiga portera revisa cada pieza antes de dejarla pasar." },
+    { t0: 25, name: "Soldado", text: "Si la obrera y la portera no se ponen de acuerdo, la hormiga soldado decide." },
     { t0: 31, name: "Despensa", text: "El resultado queda ordenado en la despensa. Tú solo miras." }
   ];
   const TEND = 38.5;          // fin de la explicación
@@ -444,7 +444,7 @@
       const o = { distAdd: tug * 0.08 * Math.sin(T * 9) + working * 0.04 * Math.sin(T * 7 + i), headPitch: working * 0.25 * Math.sin(T * 8 + i) + tug * 0.15, reach: working * 0.6 + tug * 0.5, chew: working * (0.5 + 0.5 * Math.sin(T * 10 + i)) };
       poseRoute(W[i], ROUTE, s, z, t, o, W_POS[i], W_UP[i]);
     }
-    // Centinelas
+    // Portera
     const inspectAmt = Math.max(...INSPECT.map((t0) => bumpW(T, t0, t0 + 0.6, 0.15)));
     const aside = KB.smooth(KB.range(T, 26.4, 26.9)) * (1 - KB.smooth(KB.range(T, 28.9, 29.25)));
     const s1z = KB.lerp(LANE_F, LANE_B, aside);

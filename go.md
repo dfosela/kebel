@@ -8,7 +8,8 @@ Reglas mientras lo haces:
 
 - Iniciar sesión en una IA lo hace siempre tu usuario, en su propia terminal: dale el
   comando exacto y espera a que te diga que ha terminado.
-- Qué IAs usar y qué rol hace cada una lo decide tu usuario, nunca tú.
+- Que tu usuario haga lo mínimo: propón el reparto de roles y aplícalo; solo cámbialo
+  si él lo pide. Lo único que no puedes hacer por él es iniciar sesión.
 - No uses `sudo` ni permisos de administrador sin preguntarle antes.
 - Si un paso falla, explícale qué ha pasado y qué hacer. No te lo saltes.
 
@@ -37,26 +38,31 @@ Si es un proyecto nuevo, crea la carpeta con el nombre que te diga y entra en el
 ## 4. Configura Kebel
 
 Ejecuta `kb init`. Crea el repositorio git si no existe, detecta qué IAs tiene tu usuario
-y con sesión iniciada (Claude, ChatGPT/Codex, Gemini, Antigravity) e instala el control
-de commits. Como lo lanzas tú y no una persona, Kebel no decide nada por su cuenta: te
-dice qué IAs faltan, con su comando, y te pide que preguntes.
+y con sesión iniciada (Claude, ChatGPT/Codex, Antigravity, Gemini) e instala el control
+de commits. Como lo lanzas tú y no una persona, te dice qué IAs faltan, con su comando.
 
 1. Enséñale qué IAs están listas y cuáles faltan.
-2. Explícale que Kebel funciona mejor con tres IAs, una por rol: una programa
-   (`coder`), otra revisa cada cambio (`reviewer`) y una tercera desempata si no se ponen
-   de acuerdo (`solomon`). Con una sola también funciona: entonces la revisión la
-   aprueba él mismo, después de que pasen los tests.
-3. Pregúntale qué IAs quiere añadir. Para cada una, dale el comando y espera a que te
-   diga que ya ha iniciado sesión:
+2. Explícale que Kebel funciona como un hormiguero en el que él es la reina, y que va
+   mejor con tres IAs, una por hormiga: la hormiga obrera programa, la hormiga portera
+   revisa cada cambio y la hormiga soldado desempata si no se ponen de acuerdo. Con una
+   sola también funciona: entonces la revisión la aprueba él, después de que pasen los
+   tests.
+3. Si le faltan IAs para llegar a tres, dale el comando de las que no tiene y espera a
+   que te diga que ya ha iniciado sesión:
    - Claude: `npm install -g @anthropic-ai/claude-code` y luego `claude auth login`
    - ChatGPT/Codex: `npm install -g @openai/codex` y luego `codex login`
-   - Gemini: `npm install -g @google/gemini-cli` y luego `gemini` (que elija "Login
-     with Google" y salga con `/quit`)
-   - Antigravity: se instala desde su web; se inicia sesión al abrirla.
-4. Pregúntale qué IA quiere para cada rol (puedes proponer un reparto) y aplícalo:
+   - Antigravity: en Windows, `irm https://antigravity.google/cli/install.ps1 | iex` en
+     PowerShell (en Mac o Linux, desde https://antigravity.google); luego `agy login`
+   - No le propongas Gemini CLI: en diciembre de 2026, con cuentas personales de Google,
+     responde "This client is no longer supported for Gemini Code Assist for
+     individuals". Si ya lo usa y le funciona (por ejemplo, con una cuenta de empresa),
+     sirve.
+4. Propón el reparto (con Claude, Codex y Antigravity: `obrera=claude`,
+   `portera=codex`, `soldado=agy`) y aplícalo con el comando de abajo. Si quiere otro
+   reparto, cambia las IAs en ese mismo comando; puede repetirlo cuando quiera:
 
 ```
-kb init --reconfigure --roles coder=<ia>,reviewer=<ia>,solomon=<ia>
+kb init --reconfigure --roles obrera=<ia>,portera=<ia>,soldado=<ia>
 ```
 
 ## 5. Comprueba que todo está bien
