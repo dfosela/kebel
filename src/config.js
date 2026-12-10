@@ -1,6 +1,8 @@
 import { checkProvider as defaultCheckProvider } from './doctor.js';
 
-export const KNOWN_PROVIDERS = ['claude', 'codex', 'gemini', 'agy'];
+// Order = proposal order in kb init. Gemini CLI goes last: Google no longer serves it to
+// personal accounts, so agy is the third AI most users can actually log into.
+export const KNOWN_PROVIDERS = ['claude', 'codex', 'agy', 'gemini'];
 
 export async function detectProviders({ run, runCapture, checkProvider = defaultCheckProvider }) {
   const results = await Promise.all(

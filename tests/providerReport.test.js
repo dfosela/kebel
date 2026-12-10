@@ -15,8 +15,8 @@ test('probeProviders reports every known provider with its status, in a fixed or
     [
       ['claude', true],
       ['codex', false],
-      ['gemini', false],
       ['agy', false],
+      ['gemini', false],
     ],
   );
   assert.equal(report[1].reason, 'binario no encontrado en PATH');
