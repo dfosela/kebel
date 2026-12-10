@@ -32,9 +32,25 @@ test('loadConfig rethrows when the config file is not valid JSON (no silent fall
   });
 });
 
+// Projects set up before the ant names keep working: their roles are read converted.
+test('loadConfig reads an old coder/reviewer/solomon config with the ant role names', async () => {
+  await withTempDir(async (cwd) => {
+    await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'agy', solomon: 'codex' } }, cwd);
+    assert.deepEqual((await loadConfig(cwd)).roles, { obrera: 'claude', portera: 'agy', soldado: 'codex' });
+  });
+});
+
+test('saveConfig always writes the ant role names, even when given the old ones', async () => {
+  await withTempDir(async (cwd) => {
+    await saveConfig({ version: 1, roles: { coder: 'claude', reviewer: 'agy' } }, cwd);
+    const raw = JSON.parse(await readFile(configPath(cwd), 'utf8'));
+    assert.deepEqual(raw.roles, { obrera: 'claude', portera: 'agy' });
+  });
+});
+
 test('saveConfig creates .kebel/ and writes formatted JSON that loadConfig reads back identically', async () => {
   await withTempDir(async (cwd) => {
-    const config = { version: 1, roles: { coder: 'claude', reviewer: 'agy', solomon: null }, baseBranch: 'main' };
+    const config = { version: 1, roles: { obrera: 'claude', portera: 'agy', soldado: null }, baseBranch: 'main' };
 
     await saveConfig(config, cwd);
 
@@ -80,7 +96,7 @@ test('resolveUnknownRoles drops the unknown role from the config when the user c
     await writeRawConfig(cwd, UNKNOWN_ROLE_CONFIG);
     const ask = async () => true;
     assert.equal(await resolveUnknownRoles({ cwd, isInteractive: true, askHumanApproval: ask, log: () => {} }), true);
-    assert.deepEqual((await loadConfig(cwd)).roles, { coder: 'claude' });
+    assert.deepEqual((await loadConfig(cwd)).roles, { obrera: 'claude' });
   });
 });
 
@@ -90,6 +106,15 @@ test('resolveUnknownRoles reports a config that is not an object, or whose roles
     for (const config of [null, [], { roles: ['obrera'] }, { roles: 'claude' }]) {
       await writeRawConfig(cwd, config);
       await assert.rejects(() => resolveUnknownRoles(deps), /kebel\.config\.json.*(no es un objeto|"roles" debe ser un objeto)/);
+    }
+  });
+});
+
+test('loadConfig gives the same clear error for a malformed config, so init cannot misread one', async () => {
+  await withTempDir(async (cwd) => {
+    for (const config of [null, { roles: 'claude' }]) {
+      await writeRawConfig(cwd, config);
+      await assert.rejects(() => loadConfig(cwd), /kebel\.config\.json.*(no es un objeto|"roles" debe ser un objeto)/);
     }
   });
 });
@@ -107,9 +132,9 @@ test('resolveUnknownRoles stops without asking when nobody can answer', async ()
 
 test('saveConfig overwrites a previously saved config', async () => {
   await withTempDir(async (cwd) => {
-    await saveConfig({ version: 1, roles: { coder: 'claude' } }, cwd);
-    await saveConfig({ version: 1, roles: { coder: 'codex' } }, cwd);
+    await saveConfig({ version: 1, roles: { obrera: 'claude' } }, cwd);
+    await saveConfig({ version: 1, roles: { obrera: 'codex' } }, cwd);
 
-    assert.deepEqual(await loadConfig(cwd), { version: 1, roles: { coder: 'codex' } });
+    assert.deepEqual(await loadConfig(cwd), { version: 1, roles: { obrera: 'codex' } });
   });
 });

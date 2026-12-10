@@ -102,7 +102,7 @@ test('runDoctor checks git, every assigned role and squeezr when config exists',
     assert.equal(result.squeezr.ok, true);
     assert.deepEqual(
       result.providers.map((p) => [p.role, p.provider, p.ok]),
-      [['coder', 'claude', true], ['reviewer', 'agy', true], ['solomon', null, false]],
+      [['obrera', 'claude', true], ['portera', 'agy', true], ['soldado', null, false]],
     );
   });
 });

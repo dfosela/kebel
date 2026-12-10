@@ -15,6 +15,7 @@ export const describeUnknownRoles = (names) =>
   `${names.length === 1 ? 'Rol desconocido' : 'Roles desconocidos'}: ${names.map((n) => `"${n}"`).join(', ')}. ` +
   `Los roles válidos son: ${ROLES.join(', ')}.`;
 
+// Never drops a role: an unknown name throws (resolveUnknownRoles reports it from the raw file first).
 export function normalizeRoles(roles = {}) {
   const unknown = unknownRoleNames(roles);
   if (unknown.length > 0) throw new Error(`Configuración de Kebel: ${describeUnknownRoles(unknown)}`);

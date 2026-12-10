@@ -68,9 +68,9 @@ revisión cruzada entre IAs y gates de git reales.
 
 ## Roles de IA configurados
 
-- coder: ${roles.coder ?? '— sin asignar'}
-- reviewer: ${roles.reviewer ?? '— sin asignar'}
-- solomon: ${roles.solomon ?? '— sin asignar'}
+- obrera: ${roles.obrera ?? '— sin asignar'}
+- portera: ${roles.portera ?? '— sin asignar'}
+- soldado: ${roles.soldado ?? '— sin asignar'}
 
 ## Convenciones
 
