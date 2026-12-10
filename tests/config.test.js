@@ -8,6 +8,12 @@ test('detectProviders returns only providers that are both installed and logged 
   assert.deepEqual(result, ['claude', 'codex']);
 });
 
+test('detectProviders proposes agy before gemini, which fails on personal Google accounts', async () => {
+  const checkProvider = async ({ provider }) => ({ provider, ok: true });
+  const result = await detectProviders({ run: async () => {}, runCapture: async () => {}, checkProvider });
+  assert.deepEqual(result, ['claude', 'codex', 'agy', 'gemini']);
+});
+
 test('detectProviders delegates each probe to the real checkProvider by default', async () => {
   const run = async (cmd) => {
     if (cmd === 'claude') return;
