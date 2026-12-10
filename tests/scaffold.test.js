@@ -22,10 +22,10 @@ async function withTempDir(fn) {
 }
 
 test('buildScaffoldContent mentions each configured role and the key kb commands', () => {
-  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: 'agy', solomon: null } });
-  assert.match(content, /coder: claude/);
-  assert.match(content, /reviewer: agy/);
-  assert.match(content, /solomon: — sin asignar/);
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: 'agy', soldado: null } });
+  assert.match(content, /obrera: claude/);
+  assert.match(content, /portera: agy/);
+  assert.match(content, /soldado: — sin asignar/);
   assert.match(content, /kb review --staged/);
   assert.match(content, /kb doctor/);
 });
@@ -35,25 +35,25 @@ test('buildScaffoldContent mentions each configured role and the key kb commands
 // `kb-tdd-check` command that doesn't exist — the TDD check runs
 // automatically via the git pre-commit hook, not as a `kb` subcommand.
 test('buildScaffoldContent links to the real repo and does not suggest a nonexistent kb-tdd-check command', () => {
-  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
   assert.match(content, /https:\/\/github\.com\/dfosela\/kebel/);
   assert.doesNotMatch(content, /`kb-tdd-check`/);
 });
 
 test('writeScaffoldFiles creates AGENTS.md and CLAUDE.md when neither exists', async () => {
   await withTempDir(async (cwd) => {
-    const results = await writeScaffoldFiles({ roles: { coder: 'claude', reviewer: null, solomon: null }, cwd });
+    const results = await writeScaffoldFiles({ roles: { obrera: 'claude', portera: null, soldado: null }, cwd });
 
     assert.deepEqual(results, SCAFFOLD_FILENAMES.map((filename) => ({ filename, written: true, rulesAdded: false })));
     for (const filename of SCAFFOLD_FILENAMES) {
       const content = await readFile(path.join(cwd, filename), 'utf8');
-      assert.match(content, /coder: claude/);
+      assert.match(content, /obrera: claude/);
     }
   });
 });
 
 test('the scaffold tells the AI how to work with TASKS.md', () => {
-  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
   assert.match(content, /divide/i);
   assert.match(content, /kb card add/);
   assert.match(content, /orden de "Pendiente"/);
@@ -63,7 +63,7 @@ test('the scaffold tells the AI how to work with TASKS.md', () => {
 });
 
 test('the scaffold asks the AI to offer kb report when kebel fails, publishing only with a yes', () => {
-  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
   assert.match(content, /Si un comando `kb` falla/);
   assert.match(content, /kb report "<qué pasó>"/);
   assert.match(content, /--publish` solo si tu usuario dice que sí/);
@@ -87,7 +87,7 @@ test('addMissingRules appends the missing rule blocks to existing files only, on
 
 // Issue #94: branch-first was only discovered when the commit failed.
 test('the scaffold tells the AI to work on a branch, never on the base branch', () => {
-  const content = buildScaffoldContent({ roles: { coder: 'claude', reviewer: null, solomon: null } });
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
   assert.match(content, /<!-- kebel:branch -->/);
   assert.match(content, /git checkout -b/);
   assert.match(content, /Antes de tocar código, crea una rama/);
@@ -96,7 +96,7 @@ test('the scaffold tells the AI to work on a branch, never on the base branch', 
 test('writeScaffoldFiles keeps an existing file and adds the TASKS.md rules to it only once', async () => {
   await withTempDir(async (cwd) => {
     await writeFile(path.join(cwd, 'AGENTS.md'), 'contenido ya existente\n', 'utf8');
-    const roles = { coder: 'claude', reviewer: null, solomon: null };
+    const roles = { obrera: 'claude', portera: null, soldado: null };
 
     const results = await writeScaffoldFiles({ roles, cwd });
     await writeScaffoldFiles({ roles, cwd });
@@ -109,6 +109,6 @@ test('writeScaffoldFiles keeps an existing file and adds the TASKS.md rules to i
     assert.match(content, /^contenido ya existente\n/);
     assert.equal(content.split(TASKS_RULES_MARKER).length, 2, 'the rules are added exactly once');
     assert.equal(content.split(REPORT_RULES_MARKER).length, 2, 'the report rule is added exactly once');
-    assert.doesNotMatch(content, /coder: claude/);
+    assert.doesNotMatch(content, /obrera: claude/);
   });
 });

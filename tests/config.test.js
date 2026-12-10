@@ -24,26 +24,26 @@ test('detectProviders delegates each probe to the real checkProvider by default'
   assert.deepEqual(result, ['claude']);
 });
 
-test('assignRoles picks 3 distinct providers for coder/reviewer/solomon when available', () => {
+test('assignRoles picks 3 distinct providers for obrera/portera/soldado when available', () => {
   const roles = assignRoles(['claude', 'agy', 'codex', 'gemini']);
-  assert.equal(roles.coder, 'claude');
-  assert.equal(roles.reviewer, 'agy');
-  assert.equal(roles.solomon, 'codex');
+  assert.equal(roles.obrera, 'claude');
+  assert.equal(roles.portera, 'agy');
+  assert.equal(roles.soldado, 'codex');
   assert.deepEqual(roles.warnings, []);
 });
 
-test('assignRoles leaves solomon null with a warning when fewer than 3 providers are available', () => {
+test('assignRoles leaves soldado null with a warning when fewer than 3 providers are available', () => {
   const roles = assignRoles(['claude', 'agy']);
-  assert.equal(roles.coder, 'claude');
-  assert.equal(roles.reviewer, 'agy');
-  assert.equal(roles.solomon, null);
-  assert.match(roles.warnings.join(' '), /solomon/i);
+  assert.equal(roles.obrera, 'claude');
+  assert.equal(roles.portera, 'agy');
+  assert.equal(roles.soldado, null);
+  assert.match(roles.warnings.join(' '), /hormiga soldado/i);
 });
 
 test('assignRoles reports everything missing when no providers are available', () => {
   const roles = assignRoles([]);
-  assert.equal(roles.coder, null);
-  assert.equal(roles.reviewer, null);
-  assert.equal(roles.solomon, null);
+  assert.equal(roles.obrera, null);
+  assert.equal(roles.portera, null);
+  assert.equal(roles.soldado, null);
   assert.equal(roles.warnings.length, 3);
 });

@@ -7,6 +7,9 @@ import { installPreCommitHook as defaultInstallPreCommitHook } from './gitHooks.
 import { writeScaffoldFiles as defaultWriteScaffoldFiles } from './scaffold.js';
 import { buildOnboardingMessage } from './onboarding.js';
 import { syncTasks } from './tasksSync.js';
+import { ROLES } from './roles.js';
+
+const describeRoles = (roles) => ROLES.map((role) => `${role}=${roles[role] ?? '—'}`).join(', ');
 
 export async function runInit({
   run,
@@ -24,8 +27,7 @@ export async function runInit({
   const existing = await loadConfig(cwd);
   if (existing && !reconfigure) {
     log(
-      `Kebel ya está inicializado en este proyecto (coder=${existing.roles.coder ?? '—'}, ` +
-        `reviewer=${existing.roles.reviewer ?? '—'}, solomon=${existing.roles.solomon ?? '—'}).`,
+      `Kebel ya está inicializado en este proyecto (${describeRoles(existing.roles)}).`,
     );
     log('Para volver a detectar las IAs o cambiar los roles: kb init --reconfigure');
     return existing;
@@ -57,8 +59,7 @@ export async function runInit({
   const config = { version: 1, roles, baseBranch: existing?.baseBranch ?? baseBranch };
   await saveConfig(config, cwd);
   log(
-    `Kebel inicializado. Roles: coder=${roles.coder ?? '—'}, reviewer=${roles.reviewer ?? '—'}, ` +
-      `solomon=${roles.solomon ?? '—'}. Rama base: ${config.baseBranch}.`,
+    `Kebel inicializado. Roles: ${describeRoles(roles)}. Rama base: ${config.baseBranch}.`,
   );
 
   await ensureSqueezr({ run, log });

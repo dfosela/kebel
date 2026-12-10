@@ -60,9 +60,9 @@ test('runInit detects providers, assigns roles, writes config, runs Squeezr setu
       writeScaffoldFiles,
     });
 
-    assert.equal(config.roles.coder, 'claude');
-    assert.equal(config.roles.reviewer, 'agy');
-    assert.equal(config.roles.solomon, null);
+    assert.equal(config.roles.obrera, 'claude');
+    assert.equal(config.roles.portera, 'agy');
+    assert.equal(config.roles.soldado, null);
     assert.equal(config.baseBranch, 'main');
     assert.deepEqual(squeezrCalls, ['called']);
     assert.equal(hookCalls.length, 1);
@@ -81,8 +81,8 @@ test('runInit detects providers, assigns roles, writes config, runs Squeezr setu
     assert.match(logs.join('\n'), /○ ChatGPT \(Codex\): no instalada/);
 
     const saved = JSON.parse(await readFile(path.join(cwd, '.kebel', 'kebel.config.json'), 'utf8'));
-    assert.equal(saved.roles.coder, 'claude');
-    assert.equal(saved.roles.reviewer, 'agy');
+    assert.equal(saved.roles.obrera, 'claude');
+    assert.equal(saved.roles.portera, 'agy');
     assert.equal(saved.baseBranch, 'main');
 
     assert.match(await readFile(path.join(cwd, 'TASKS.md'), 'utf8'), /## Cola del usuario/);
@@ -251,7 +251,7 @@ test('runInit lets the person pick the AI for each role', async () => {
       installPreCommitHook: fakeInstallPreCommitHook([]),
       chooseRoles: (opts) => chooseRoles({ ...opts, isInteractive: true, ask: async () => replies.shift() ?? '' }),
     });
-    assert.deepEqual([config.roles.coder, config.roles.reviewer, config.roles.solomon], ['claude', 'agy', 'codex']);
+    assert.deepEqual([config.roles.obrera, config.roles.portera, config.roles.soldado], ['claude', 'agy', 'codex']);
   });
 });
 
@@ -273,17 +273,17 @@ test('runInit --reconfigure detects the AIs again and keeps the saved base branc
     const common = { run, runCapture, log: () => {}, ensureSqueezr, cwd, installPreCommitHook };
 
     const first = await runInit(common);
-    assert.equal(first.roles.reviewer, null);
+    assert.equal(first.roles.portera, null);
 
     installed = ['claude', 'codex'];
     branch = 'feat/some-task\n';
     const second = await runInit({ ...common, reconfigure: true });
 
-    assert.equal(second.roles.coder, 'claude');
-    assert.equal(second.roles.reviewer, 'codex');
+    assert.equal(second.roles.obrera, 'claude');
+    assert.equal(second.roles.portera, 'codex');
     assert.equal(second.baseBranch, 'main');
     const saved = JSON.parse(await readFile(path.join(cwd, '.kebel', 'kebel.config.json'), 'utf8'));
-    assert.equal(saved.roles.reviewer, 'codex');
+    assert.equal(saved.roles.portera, 'codex');
     assert.equal(saved.baseBranch, 'main');
   });
 });

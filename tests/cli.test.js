@@ -74,13 +74,13 @@ test('kb init --roles passes the parsed roles to runInit', async () => {
   let received;
   const fakeRunInit = async (opts) => { received = opts.requestedRoles; };
   const stdout = { write: () => {} };
-  const code = await runCli(['init', '--reconfigure', '--roles', 'coder=codex,reviewer=claude'], {
+  const code = await runCli(['init', '--reconfigure', '--roles', 'obrera=codex,portera=claude'], {
     version: '0.1.0',
     stdout,
     runInit: fakeRunInit,
   });
   assert.equal(code, 0);
-  assert.deepEqual(received, { coder: 'codex', reviewer: 'claude' });
+  assert.deepEqual(received, { obrera: 'codex', portera: 'claude' });
 });
 
 test('kb init reports a bad --roles or an init failure as a clear error, exit 1', async () => {
@@ -235,7 +235,7 @@ test('kb --help documents kb init --reconfigure', async () => {
   const stdout = { write: (s) => { written += s; } };
   await runCli(['--help'], { version: '0.1.0', stdout });
   assert.match(written, /--reconfigure/);
-  assert.match(written, /--roles coder=<ai>,reviewer=<ai>,solomon=<ai>/);
+  assert.match(written, /--roles obrera=<ai>,portera=<ai>,soldado=<ai>/);
 });
 
 test('kb init delegates to the injected runInit', async () => {
@@ -243,7 +243,7 @@ test('kb init delegates to the injected runInit', async () => {
   const fakeRunInit = async ({ log }) => {
     calls.push('called');
     log('fake init log line');
-    return { version: 1, roles: { coder: 'claude', reviewer: null, solomon: null } };
+    return { version: 1, roles: { obrera: 'claude', portera: null, soldado: null } };
   };
   let written = '';
   const stdout = { write: (s) => { written += s; } };

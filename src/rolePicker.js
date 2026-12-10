@@ -1,15 +1,16 @@
 import { assignRoles } from './config.js';
 import { promptLine } from './humanApproval.js';
-
-const ROLES = ['coder', 'reviewer', 'solomon'];
+import { ROLES, LEGACY_ROLE_NAMES } from './roles.js';
 
 export function parseRolesArg(text) {
   const roles = {};
   for (const pair of String(text).split(',')) {
-    const [role, provider, ...rest] = pair.split('=').map((part) => part.trim().toLowerCase());
-    if (!role || !provider || rest.length > 0) {
-      throw new Error(`--roles: formato no válido en "${pair.trim()}"; usa rol=ia, por ejemplo coder=claude`);
+    const [name, provider, ...rest] = pair.split('=').map((part) => part.trim().toLowerCase());
+    if (!name || !provider || rest.length > 0) {
+      throw new Error(`--roles: formato no válido en "${pair.trim()}"; usa rol=ia, por ejemplo obrera=claude`);
     }
+    // The old names (coder, reviewer, solomon) still work.
+    const role = LEGACY_ROLE_NAMES[name] ?? name;
     if (!ROLES.includes(role)) {
       throw new Error(`--roles: rol desconocido "${role}"; los roles son ${ROLES.join(', ')}`);
     }
@@ -41,7 +42,7 @@ function askTheHuman(log, proposal) {
   log('  Si eres un asistente de IA: no elijas tú. Pregunta a tu usuario:');
   log('  1. Si quiere añadir alguna IA de las que faltan (arriba están los comandos; iniciar sesión lo hace él).');
   log(`  2. Qué IA quiere para cada rol. Propuesta: ${split}.`);
-  log('  Con su respuesta, ejecuta: kb init --reconfigure --roles coder=<ia>,reviewer=<ia>,solomon=<ia>');
+  log('  Con su respuesta, ejecuta: kb init --reconfigure --roles obrera=<ia>,portera=<ia>,soldado=<ia>');
 }
 
 export async function chooseRoles({

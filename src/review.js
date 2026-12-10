@@ -83,8 +83,8 @@ export async function reviewStaged({
   askHumanApproval = defaultAskHumanApproval,
 }) {
   const config = await loadConfig(cwd);
-  const effectiveReviewer = reviewer ?? config?.roles?.reviewer ?? null;
-  const coder = reviewer ? null : (config?.roles?.coder ?? null);
+  const effectiveReviewer = reviewer ?? config?.roles?.portera ?? null;
+  const coder = reviewer ? null : (config?.roles?.obrera ?? null);
   await assertNotOnBaseBranch({ runCapture, cwd, baseBranch: config?.baseBranch });
 
   const diff = await getStagedDiff({ runCapture, cwd });

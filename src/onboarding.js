@@ -4,11 +4,11 @@ export function buildOnboardingMessage({ roles }) {
   return `
 Bienvenido a Kebel. Así funciona en este proyecto:
 
-- coder (${label(roles.coder)}): escribe el código.
-- reviewer (${label(roles.reviewer)}): revisa cada diff antes de que entre a
-  la rama base. Si no hay reviewer, "kb review --staged" te lo pide a ti.
-- solomon (${label(roles.solomon)}): arbitra solo si discrepas de un rechazo
-  del reviewer ("kb solomon").
+- hormiga obrera (${label(roles.obrera)}): escribe el código.
+- hormiga portera (${label(roles.portera)}): revisa cada cambio antes de que
+  entre a la rama base. Sin portera, "kb review --staged" te lo pide a ti.
+- hormiga soldado (${label(roles.soldado)}): desempata solo si discrepas de un
+  rechazo de la portera ("kb solomon").
 
 Las tareas están en TASKS.md: ahí ves qué se está haciendo y en qué orden, y
 puedes añadir las tuyas en "Cola del usuario". Tu IA las ordena y las mantiene

@@ -9,7 +9,7 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
   let effectiveSolomon = solomon;
   if (!effectiveSolomon) {
     const config = await loadConfig(cwd);
-    effectiveSolomon = config?.roles?.solomon ?? null;
+    effectiveSolomon = config?.roles?.soldado ?? null;
   }
   if (!effectiveSolomon) {
     throw new Error('No hay un solomon configurado. Ejecuta "kb init" primero o pasa uno explícitamente.');

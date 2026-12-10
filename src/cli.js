@@ -29,10 +29,10 @@ import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
 const USAGE = `Usage: kb [command] [options]
 
 Commands:
-  init            Detect AI providers, assign coder/reviewer/solomon roles and set up Squeezr
+  init            Detect AI providers, assign the obrera/portera/soldado roles and set up Squeezr
   init --reconfigure
                   On an existing setup: detect the AIs again and re-assign the roles
-  init --roles coder=<ai>,reviewer=<ai>,solomon=<ai>
+  init --roles obrera=<ai>,portera=<ai>,soldado=<ai>
                   Assign the roles without asking (for an AI assistant relaying its user's choice)
   setup          Detect/install Squeezr and configure it as the default proxy
   review --staged Review the staged diff with the configured reviewer and record a verdict

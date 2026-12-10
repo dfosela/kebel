@@ -15,20 +15,20 @@ export async function detectProviders({ run, runCapture, checkProvider = default
 }
 
 export function assignRoles(available) {
-  const [coder = null, reviewer = null, solomon = null] = available;
+  const [obrera = null, portera = null, soldado = null] = available;
   const warnings = [];
-  if (!coder) {
-    warnings.push('Ningún proveedor de IA disponible para el rol coder.');
+  if (!obrera) {
+    warnings.push('Ninguna IA disponible para la hormiga obrera.');
   }
-  if (!reviewer) {
+  if (!portera) {
     warnings.push(
-      'Ningún proveedor distinto disponible para el rol reviewer — la revisión cruzada no funcionará hasta instalar una segunda CLI.',
+      'Ninguna segunda IA para la hormiga portera: la revisión cruzada no funcionará hasta conectar otra IA.',
     );
   }
-  if (!solomon) {
+  if (!soldado) {
     warnings.push(
-      'Ningún tercer proveedor disponible para el rol solomon — el arbitraje no estará disponible hasta instalar una tercera CLI.',
+      'Ninguna tercera IA para la hormiga soldado: no habrá desempate hasta conectar una tercera IA.',
     );
   }
-  return { coder, reviewer, solomon, warnings };
+  return { obrera, portera, soldado, warnings };
 }
