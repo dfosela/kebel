@@ -36,7 +36,7 @@ Commands:
                   Assign the roles without asking (for an AI assistant relaying its user's choice)
   setup          Detect/install Squeezr and configure it as the default proxy
   review --staged Review the staged diff with the configured reviewer and record a verdict
-  solomon         Arbitrate a rejected review verdict with the configured solomon provider
+  soldado         Arbitrate a rejected review verdict with the configured soldado provider
                   (refuses to run on a security finding — that is never overridable)
   adr add <title> [--context ...] [--decision ...] [--consequences ...]
                   Record a lightweight ADR under .kebel/adrs/
@@ -145,10 +145,11 @@ export async function runCli(
       return 1;
     }
   }
-  if (argv[0] === 'solomon') {
+  if (argv[0] === 'soldado' || argv[0] === 'solomon') {
+    if (argv[0] === 'solomon') log('Aviso: "kb solomon" ahora es "kb soldado". El nombre antiguo dejará de funcionar.');
     try {
       const record = await runSolomon({ runCapture, log });
-      log(`Veredicto de Solomon: ${record.verdict} — ${record.reason}`);
+      log(`Veredicto de la hormiga soldado: ${record.verdict} — ${record.reason}`);
       return record.verdict === 'approved' ? 0 : 1;
     } catch (error) {
       log(`Error: ${error.message}`);

@@ -8,6 +8,8 @@ test('buildOnboardingMessage explains each role and how work is tracked', () => 
   assert.match(message, /hormiga obrera \(claude\)/);
   assert.match(message, /hormiga portera \(agy\)/);
   assert.match(message, /hormiga soldado \(codex\)/);
+  assert.match(message, /"kb soldado"/);
+  assert.doesNotMatch(message, /solomon/);
   assert.match(message, /kb review --staged/);
   assert.match(message, /kb card/);
   assert.match(message, /TASKS\.md/);

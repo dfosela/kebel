@@ -84,7 +84,7 @@ test('runSolomon throws a clear error when no solomon provider is configured or 
     await saveVerdict({ verdict: 'rejected', reason: 'missing tests', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
     const runCapture = async () => assert.fail('should not be called');
 
-    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /solomon/i);
+    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /No hay una hormiga soldado configurada/);
   });
 });
 
@@ -118,7 +118,7 @@ test('runSolomon refuses to arbitrate a security finding and never calls the sol
 
     await assert.rejects(
       runSolomon({ runCapture, solomon: 'codex', cwd, log: () => {} }),
-      /seguridad/i,
+      /seguridad: no se puede arbitrar, ni con la hormiga soldado/i,
     );
   });
 });
