@@ -23,6 +23,7 @@ import {
 } from './card.js';
 import { runDoctor as defaultRunDoctor } from './doctor.js';
 import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
+import { resolveUnknownRoles as defaultResolveUnknownRoles } from './kebelConfig.js';
 import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
 
 const USAGE = `Usage: kb [command] [options]
@@ -95,6 +96,7 @@ export async function runCli(
     addMissingRules = defaultAddMissingRules,
     publishReport = defaultPublishReport,
     listOpenIssues = defaultListOpenIssues,
+    resolveUnknownRoles = (deps) => defaultResolveUnknownRoles({ cwd: process.cwd(), ...deps }),
     binPath,
   },
 ) {
@@ -107,6 +109,8 @@ export async function runCli(
     return 0;
   }
   const log = (msg) => stdout.write(`${msg}\n`);
+  // init is exempt: choosing the roles again is one way to repair the config.
+  if (argv[0] !== 'init' && !(await resolveUnknownRoles({ isInteractive, askHumanApproval, log }))) return 1;
   if (argv[0] === 'setup') {
     await ensureSqueezr({ run, log });
     return 0;

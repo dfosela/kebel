@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { configPath, loadConfig, saveConfig } from '../src/kebelConfig.js';
+import { configPath, loadConfig, saveConfig, resolveUnknownRoles } from '../src/kebelConfig.js';
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(path.join(tmpdir(), 'kebel-config-'));
@@ -41,6 +41,67 @@ test('saveConfig creates .kebel/ and writes formatted JSON that loadConfig reads
     const raw = await readFile(configPath(cwd), 'utf8');
     assert.equal(raw, `${JSON.stringify(config, null, 2)}\n`);
     assert.deepEqual(await loadConfig(cwd), config);
+  });
+});
+
+const writeRawConfig = async (cwd, config) => {
+  await mkdir(path.join(cwd, '.kebel'), { recursive: true });
+  await writeFile(configPath(cwd), JSON.stringify(config), 'utf8');
+};
+const UNKNOWN_ROLE_CONFIG = { version: 1, roles: { coder: 'claude', soldad: 'agy' } };
+
+test('resolveUnknownRoles lets the command run when every role is known', async () => {
+  await withTempDir(async (cwd) => {
+    await writeRawConfig(cwd, { version: 1, roles: { coder: 'claude', portera: 'codex' } });
+    const asked = [];
+    const ask = async ({ promptText }) => asked.push(promptText);
+    assert.equal(await resolveUnknownRoles({ cwd, isInteractive: true, askHumanApproval: ask, log: () => {} }), true);
+    assert.deepEqual(asked, []);
+  });
+});
+
+test('resolveUnknownRoles names the unknown role, the file and the valid roles, then asks the user', async () => {
+  await withTempDir(async (cwd) => {
+    await writeRawConfig(cwd, UNKNOWN_ROLE_CONFIG);
+    const lines = [];
+    const ask = async () => false;
+    const goOn = await resolveUnknownRoles({ cwd, isInteractive: true, askHumanApproval: ask, log: (l) => lines.push(l) });
+    const output = lines.join('\n');
+    assert.equal(goOn, false);
+    assert.match(output, /"soldad"/);
+    assert.match(output, /kebel\.config\.json/);
+    assert.match(output, /obrera, portera, soldado/);
+    assert.deepEqual(JSON.parse(await readFile(configPath(cwd), 'utf8')), UNKNOWN_ROLE_CONFIG);
+  });
+});
+
+test('resolveUnknownRoles drops the unknown role from the config when the user chooses to go on', async () => {
+  await withTempDir(async (cwd) => {
+    await writeRawConfig(cwd, UNKNOWN_ROLE_CONFIG);
+    const ask = async () => true;
+    assert.equal(await resolveUnknownRoles({ cwd, isInteractive: true, askHumanApproval: ask, log: () => {} }), true);
+    assert.deepEqual((await loadConfig(cwd)).roles, { coder: 'claude' });
+  });
+});
+
+test('resolveUnknownRoles reports a config that is not an object, or whose roles are not one', async () => {
+  await withTempDir(async (cwd) => {
+    const deps = { cwd, isInteractive: true, askHumanApproval: async () => true, log: () => {} };
+    for (const config of [null, [], { roles: ['obrera'] }, { roles: 'claude' }]) {
+      await writeRawConfig(cwd, config);
+      await assert.rejects(() => resolveUnknownRoles(deps), /kebel\.config\.json.*(no es un objeto|"roles" debe ser un objeto)/);
+    }
+  });
+});
+
+test('resolveUnknownRoles stops without asking when nobody can answer', async () => {
+  await withTempDir(async (cwd) => {
+    await writeRawConfig(cwd, UNKNOWN_ROLE_CONFIG);
+    const ask = async () => assert.fail('must not ask without a terminal');
+    const lines = [];
+    const goOn = await resolveUnknownRoles({ cwd, isInteractive: false, askHumanApproval: ask, log: (l) => lines.push(l) });
+    assert.equal(goOn, false);
+    assert.match(lines.join('\n'), /"soldad"/);
   });
 });
 
