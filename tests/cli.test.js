@@ -21,6 +21,29 @@ test('kb --help prints usage and exits 0', () => {
   assert.match(result.stdout, /Usage: kb/);
 });
 
+test('kb stops with exit 1 before running a command when the user does not resolve an unknown role', async () => {
+  const stdout = { write: () => {} };
+  const runDoctor = async () => assert.fail('the command must not run');
+  const ensureSqueezr = async () => assert.fail('setup must not run either');
+  const resolveUnknownRoles = async () => false;
+  assert.equal(await runCli(['doctor'], { version: '0.1.0', stdout, runDoctor, resolveUnknownRoles }), 1);
+  assert.equal(await runCli(['setup'], { version: '0.1.0', stdout, ensureSqueezr, resolveUnknownRoles }), 1);
+});
+
+test('kb init still runs with an unknown role, because reconfiguring is how the user repairs it', async () => {
+  const stdout = { write: () => {} };
+  const calls = [];
+  const runInit = async () => calls.push('init');
+  const code = await runCli(['init', '--reconfigure'], {
+    version: '0.1.0',
+    stdout,
+    runInit,
+    resolveUnknownRoles: async () => assert.fail('init must not be blocked by the role check'),
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(calls, ['init']);
+});
+
 test('kb setup delegates to the injected ensureSqueezr and prints its log lines', async () => {
   const calls = [];
   const fakeEnsureSqueezr = async ({ log }) => {
