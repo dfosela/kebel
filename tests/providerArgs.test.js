@@ -58,9 +58,17 @@ test('agy gets the prompt on stdin as one stream-json message, never as an argum
   const prompt = `revisa\n${'x'.repeat(40_000)}`;
   const call = buildProviderCall('agy', prompt);
 
-  assert.deepEqual(call.args, ['--input-format', 'stream-json', '--output-format', 'stream-json', '-p=']);
+  assert.deepEqual(call.args.slice(0, 4), ['--input-format', 'stream-json', '--output-format', 'stream-json']);
+  assert.equal(call.args.at(-1), '-p=');
   assert.equal(call.shell, false);
   assert.deepEqual(JSON.parse(call.input), { event: 'user', message: { content: prompt } });
+});
+
+// kb-agycost-50: low effort caught the same planted bugs (SQL injection, off-by-one,
+// missing await) and approved the same good diff, with fewer tokens and a third of the time.
+test('agy runs with low effort to spend less quota', () => {
+  const { args } = buildProviderCall('agy', 'revisa');
+  assert.deepEqual(args.slice(args.indexOf('--effort'), args.indexOf('--effort') + 2), ['--effort', 'low']);
 });
 
 test('agy output is read from its result event', () => {
