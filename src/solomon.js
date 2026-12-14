@@ -52,9 +52,17 @@ async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, r
 const ACCEPT_PROMPT = '¿Aceptas el arreglo? Pulsa Enter para aceptarlo, o escribe qué corregirías: ';
 const accepts = (answer) => /^(|s|si|sí|y|yes)$/i.test(answer.trim());
 
+// The user's correction plus the fix it corrects, for the AIs to redo it.
+const correctionNote = (correction, fix) => `${correction}\nEl arreglo anterior era:\n${fix}`;
+
+// Told to the person's AI when nobody can answer in a terminal: it shows the user the
+// fix and, with the user's words, either applies it or asks for a corrected one.
+const TELL_USER_AI =
+  'Enséñale esto a tu usuario tal cual. Si quiere otro arreglo, ejecuta: kb soldado --corrige "<lo que pide tu usuario>".';
+
 // No soldado could arbitrate: the change never passes as it is. The user accepts the fix,
 // or corrects it and the AIs redo it, until the user accepts one.
-async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, promptLine }) {
+async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, promptLine, correction }) {
   const portera = config?.roles?.portera ?? null;
   const obrera = config?.roles?.obrera;
   if (!obrera) {
@@ -62,20 +70,33 @@ async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, 
       'No hay ninguna hormiga soldado disponible, y el desempate de reserva necesita al menos una IA configurada. Elige las IAs con "kb init --reconfigure".',
     );
   }
-  const settled = (reason) => ({ reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true });
-  let userNote;
+  let request = correction;
+  let userNote = correction ? correctionNote(correction.text, correction.fix) : undefined;
   for (;;) {
-    const { story, fix } = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, userNote, log });
+    const proposed = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, userNote, log });
+    const story = request ? `Corrección que pidió tu usuario: ${request.text}\n${proposed.story}` : proposed.story;
+    const settled = (reason) => ({ reviewer: portera ?? obrera, verdict: 'rejected', reason, fix: proposed.fix, backupArbiter: true });
     log?.(`\nNo hay hormiga soldado.\n${story}\n`);
-    const applyFix = `vuelve a ejecutar "kb review --staged":\n${fix}`;
-    if (!isInteractive) {
-      const tellUser = 'Cuéntaselo a tu usuario: si quiere corregir el arreglo, que ejecute "kb soldado" en su terminal.';
-      return settled(`${story}\n${tellUser}\nAplica el arreglo y ${applyFix}`);
-    }
+    const applyFix = `vuelve a ejecutar "kb review --staged":\n${proposed.fix}`;
+    if (!isInteractive) return settled(`${story}\n${TELL_USER_AI}\nSi lo acepta, aplica el arreglo y ${applyFix}`);
     const answer = await promptLine(ACCEPT_PROMPT);
     if (accepts(answer)) return settled(`${story}\nAceptaste el arreglo. Aplícalo y ${applyFix}`);
-    userNote = `${answer.trim()}\nEl arreglo anterior era:\n${fix}`;
+    request = { text: answer.trim() };
+    userNote = correctionNote(request.text, proposed.fix);
   }
+}
+
+// A --corrige run redoes the backup fix stored by the previous kb soldado: { text, fix }.
+function correctionFor(correction, previous) {
+  if (correction === undefined) return undefined;
+  if (!previous.backupArbiter || !previous.fix) {
+    throw new Error(
+      'No hay un arreglo que corregir: "kb soldado --corrige" solo sirve después de que "kb soldado" proponga uno sin hormiga soldado.',
+    );
+  }
+  const text = correction.trim();
+  if (!text) throw new Error('La corrección de "kb soldado --corrige" está vacía: escribe qué quiere cambiar tu usuario.');
+  return { text, fix: previous.fix };
 }
 
 export async function runSolomon({
@@ -85,6 +106,7 @@ export async function runSolomon({
   log,
   isInteractive = false,
   promptLine = defaultPromptLine,
+  correction,
 }) {
   const config = await loadConfig(cwd);
   const soldado = solomon ?? config?.roles?.soldado ?? null;
@@ -114,7 +136,10 @@ export async function runSolomon({
 
   // A deferred dispute rewrites "reason" with its explanation: arbitrate the original rejection.
   const rejection = previous.originalReason ?? previous.reason;
-  const answer = soldado ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) : null;
+  // A correction redoes the backup fix: the soldado already failed or is missing, so it is not asked again.
+  const userCorrection = correctionFor(correction, previous);
+  const answer =
+    soldado && !userCorrection ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) : null;
   const outcome = answer
     ? { reviewer: soldado, ...parseVerdict(answer), solomon: true }
     : await settleWithoutSoldado({
@@ -126,6 +151,7 @@ export async function runSolomon({
         log,
         isInteractive,
         promptLine,
+        correction: userCorrection,
       });
 
   const record = {

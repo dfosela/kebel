@@ -127,6 +127,9 @@ hace y tienes la última palabra. Cada IA es una hormiga con un trabajo:
 - **Hormiga soldado** (`soldado`) — desempata solo cuando la obrera no está de
   acuerdo con un rechazo de la portera (`kb soldado`). Su veredicto se
   obedece, salvo en hallazgos de seguridad: esos nunca se saltan.
+  Si no hay soldado (o no responde), la portera y la obrera acuerdan un arreglo
+  y te lo explican; tú lo aceptas o lo corriges, también desde el chat de tu IA
+  (`kb soldado --corrige "lo que quieres"`). El cambio nunca entra sin arreglo.
 
 Con tres IAs distintas (por ejemplo Claude, Codex y Antigravity) cada hormiga
 es una IA. Con menos, la que falta la cubres tú: si solo hay una, Kebel te
