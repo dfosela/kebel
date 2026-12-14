@@ -97,6 +97,8 @@ export async function runCli(
     publishReport = defaultPublishReport,
     listOpenIssues = defaultListOpenIssues,
     resolveUnknownRoles = (deps) => defaultResolveUnknownRoles({ cwd: process.cwd(), ...deps }),
+    // bin/kb.js wires the real npm check; left out (tests), there is nothing to check.
+    notifyUpdate = async () => {},
     binPath,
   },
 ) {
@@ -109,6 +111,8 @@ export async function runCli(
     return 0;
   }
   const log = (msg) => stdout.write(`${msg}\n`);
+  // The pre-commit hook runs the gate on every commit: it stays quiet and offline.
+  if (argv[0] !== 'git-gate-check') await notifyUpdate({ currentVersion: version });
   // init is exempt: choosing the roles again is one way to repair the config.
   if (argv[0] !== 'init' && !(await resolveUnknownRoles({ isInteractive, askHumanApproval, log }))) return 1;
   if (argv[0] === 'setup') {

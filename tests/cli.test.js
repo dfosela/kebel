@@ -21,6 +21,22 @@ test('kb --help prints usage and exits 0', () => {
   assert.match(result.stdout, /Usage: kb/);
 });
 
+test('kb checks for a newer Kebel before every command, but not for the internal gate', async () => {
+  const checked = [];
+  const deps = {
+    version: '0.9.0',
+    stdout: { write: () => {} },
+    notifyUpdate: async ({ currentVersion }) => checked.push(currentVersion),
+    runDoctor: async () => ({ git: { ok: true }, config: { ok: true }, providers: [], squeezr: { ok: true } }),
+    checkGitGate: async () => ({ ok: true }),
+    checkTddGate: async () => ({ ok: true }),
+  };
+  await runCli(['doctor'], deps);
+  assert.deepEqual(checked, ['0.9.0']);
+  await runCli(['git-gate-check'], deps);
+  assert.deepEqual(checked, ['0.9.0']);
+});
+
 test('kb stops with exit 1 before running a command when the user does not resolve an unknown role', async () => {
   const stdout = { write: () => {} };
   const runDoctor = async () => assert.fail('the command must not run');
