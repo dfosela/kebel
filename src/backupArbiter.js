@@ -11,8 +11,10 @@ const filled = (value) => typeof value === 'string' && value.trim() !== '';
 export function buildFixProposalPrompt({ diff, rejection }) {
   return `Rechazaste este diff (git diff --cached) con este motivo: "${rejection}". No hay árbitro disponible, así que en vez de solo rechazar, propón el arreglo concreto.
 
+La persona que decide puede no ser programadora: explícalo claro y concreto.
+
 Responde ÚNICAMENTE con un JSON exacto de esta forma, sin texto adicional antes ni después:
-{"fix": "el código corregido, o un diff, que resuelve el problema", "explanation": "qué cambia y por qué"}
+{"problem": "qué falla exactamente y dónde (archivo:línea)", "why": "por qué es un problema", "fix": "el código corregido, o un diff, que lo resuelve", "explanation": "qué cambia el arreglo"}
 
 Diff rechazado:
 ${diff}
@@ -20,9 +22,12 @@ ${diff}
 }
 
 export function buildFixReviewPrompt({ diff, rejection, proposal }) {
-  return `Escribiste este diff (git diff --cached). La revisora lo rechazó con este motivo: "${rejection}" y propone este arreglo:
+  return `Escribiste este diff (git diff --cached). La revisora lo rechazó con este motivo: "${rejection}".
+Según ella, falla esto: ${proposal.problem}
+Por qué: ${proposal.why}
+Propone este arreglo:
 ${proposal.fix}
-Su explicación: ${proposal.explanation}
+Qué cambia: ${proposal.explanation}
 
 Valóralo con objetividad. Si el arreglo es correcto, acéptalo; si le falta algo, corrígelo y devuelve tu versión. Si crees que el diff original ya estaba bien y el arreglo no hace falta, discútelo con un motivo concreto.
 
@@ -35,10 +40,14 @@ ${diff}
 `;
 }
 
+const PROPOSAL_FIELDS = ['problem', 'why', 'fix', 'explanation'];
+
 export function parseFixProposal(raw) {
-  const proposal = lastWith(raw, (c) => filled(c?.fix) && filled(c?.explanation));
-  if (!proposal) throw new Error('La portera no devolvió un arreglo válido ("fix" y "explanation").');
-  return { fix: proposal.fix, explanation: proposal.explanation };
+  const proposal = lastWith(raw, (c) => PROPOSAL_FIELDS.every((field) => filled(c?.[field])));
+  if (!proposal) {
+    throw new Error(`La IA no devolvió un arreglo válido: hacen falta ${PROPOSAL_FIELDS.join(', ')}.`);
+  }
+  return Object.fromEntries(PROPOSAL_FIELDS.map((field) => [field, proposal[field]]));
 }
 
 export function parseFixReview(raw) {
