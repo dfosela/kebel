@@ -66,6 +66,66 @@ export async function proposeFix({ runCapture, cwd, provider, diff, rejection })
   return parseFixProposal(await runProvider({ runCapture, provider, prompt, cwd }));
 }
 
+const MAX_NEGOTIATION_ROUNDS = 3;
+const ROLE_CONTEXT = {
+  obrera: 'Escribiste este diff (git diff --cached) y la revisora lo rechazó',
+  portera: 'Revisaste este diff (git diff --cached) y lo rechazaste',
+};
+
+export function buildNegotiationPrompt({ diff, rejection, proposal, fix, author, reason, role }) {
+  const authorReason = reason ? `\nSu motivo: ${reason}` : '';
+  return `${ROLE_CONTEXT[role]} con este motivo: "${rejection}".
+Qué falla: ${proposal.problem}
+Por qué: ${proposal.why}
+${author} propone este arreglo:
+${fix}${authorReason}
+
+No hay árbitro, así que el diff no puede quedarse sin arreglo: el fallo hay que resolverlo. Si este arreglo lo resuelve, acéptalo. Si no, corrígelo y explica por qué.
+
+Responde ÚNICAMENTE con un JSON exacto de una de estas formas, sin texto adicional:
+{"decision": "agree", "reason": "por qué el arreglo es correcto"}
+{"decision": "counter", "reason": "qué le falta al arreglo", "fix": "tu arreglo corregido"}
+
+Diff original:
+${diff}
+`;
+}
+
+export function parseNegotiationReply(raw, role) {
+  const reply = lastWith(raw, (c) => c?.decision === 'agree' || c?.decision === 'counter');
+  const valid = reply && filled(reply.reason) && (reply.decision === 'agree' || filled(reply.fix));
+  if (!valid) {
+    throw new Error(`La ${role} no devolvió una respuesta válida: "agree" con su motivo, o "counter" con su motivo y su arreglo.`);
+  }
+  return reply.decision === 'agree'
+    ? { decision: 'agree', reason: reply.reason }
+    : { decision: 'counter', reason: reply.reason, fix: reply.fix };
+}
+
+// The portera proposes a fix and both ants take turns reviewing the latest one until
+// one agrees or the rounds run out. Without agreement the portera's fix stands: the
+// author of the code cannot overrule its reviewer (Karajan's no-self-arbitration rule).
+export async function negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, log }) {
+  log?.(`Sin hormiga soldado: la portera (${portera}) propone el arreglo...`);
+  const proposal = await proposeFix({ runCapture, cwd, provider: portera, diff, rejection });
+  const ants = { portera, obrera };
+  const turns = [];
+  let latest = { fix: proposal.fix, author: portera, reason: null };
+  let porteraFix = proposal.fix;
+  let role = 'obrera';
+  for (let round = 1; round <= MAX_NEGOTIATION_ROUNDS; round += 1) {
+    log?.(`La ${role} (${ants[role]}) valora el arreglo (ronda ${round})...`);
+    const prompt = buildNegotiationPrompt({ diff, rejection, proposal, ...latest, role });
+    const reply = parseNegotiationReply(await runProvider({ runCapture, provider: ants[role], prompt, cwd }), role);
+    turns.push({ by: ants[role], role, ...reply });
+    if (reply.decision === 'agree') return { agreed: true, proposal, fix: latest.fix, turns };
+    latest = { fix: reply.fix, author: ants[role], reason: reply.reason };
+    if (role === 'portera') porteraFix = reply.fix;
+    role = role === 'obrera' ? 'portera' : 'obrera';
+  }
+  return { agreed: false, proposal, fix: porteraFix, turns };
+}
+
 export async function runBackupArbitration({ runCapture, cwd, portera, obrera, diff, rejection, log }) {
   log?.(`Sin hormiga soldado: la portera (${portera}) propone el arreglo...`);
   const proposal = await proposeFix({ runCapture, cwd, provider: portera, diff, rejection });
