@@ -89,7 +89,12 @@ test('runSolomon throws a clear error when there is no soldado and no portera an
 });
 
 // The backup round: no soldado available, so the portera (codex) proposes and the obrera (claude) weighs it.
-const PROPOSAL = '{"fix": "const x = 1;", "explanation": "falta el punto y coma"}';
+const PROPOSAL = JSON.stringify({
+  problem: 'x.js:1 — falta el punto y coma',
+  why: 'el import siguiente se une a esta línea',
+  fix: 'const x = 1;',
+  explanation: 'añade el punto y coma',
+});
 const backupProviders = ({ obreraAnswer, soldado }) => {
   const called = [];
   const runCapture = async (cmd) => {
@@ -118,8 +123,11 @@ test('when the portera and the obrera agree, the user still decides, with the ag
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
     assert.deepEqual(called, ['codex', 'claude']);
     assert.equal(asked.length, 1);
-    assert.match(lines.join('\n'), /acordaron/);
-    assert.match(lines.join('\n'), /tiene razón/);
+    const shown = lines.join('\n');
+    assert.match(shown, /Qué falla: x\.js:1 — falta el punto y coma/);
+    assert.match(shown, /Por qué: el import siguiente se une a esta línea/);
+    assert.match(shown, /Solución que propone Kebel \(codex\)/);
+    assert.match(shown, /está de acuerdo.*tiene razón/);
     assert.equal(record.verdict, 'rejected');
     assert.match(record.reason, /const x = 1;/);
     assert.match(record.reason, /kb review --staged/);
@@ -133,7 +141,8 @@ test('with a single AI, that same AI proposes the fix, with a warning, and the u
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval: async () => true });
     assert.deepEqual(called, ['codex']);
     assert.match(lines.join('\n'), /Solo hay una IA \(codex\).*escribió el código/);
-    assert.match(lines.join('\n'), /const x = 1;/);
+    assert.match(lines.join('\n'), /Qué falla: x\.js:1/);
+    assert.match(lines.join('\n'), /Solución que propone Kebel \(codex\):\n\s*const x = 1;/);
     assert.equal(record.verdict, 'approved');
     assert.equal(record.reviewer, 'human');
   });
@@ -157,9 +166,10 @@ test('when the obrera disputes the fix, the user decides with both positions in 
     const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
     const shown = lines.join('\n');
-    assert.match(shown, /falta ;/);
+    assert.match(shown, /Qué falla: x\.js:1 — falta el punto y coma/);
+    assert.match(shown, /Por qué: /);
     assert.match(shown, /const x = 1;/);
-    assert.match(shown, /el proyecto no usa punto y coma/);
+    assert.match(shown, /no está de acuerdo: el proyecto no usa punto y coma/);
     assert.equal(record.verdict, 'approved');
     assert.equal(record.reviewer, 'human');
   });

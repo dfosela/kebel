@@ -7,22 +7,34 @@ import { loadConfig } from './kebelConfig.js';
 import { runBackupArbitration, proposeFix } from './backupArbiter.js';
 import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
 
+const indent = (code) => code.split('\n').map((line) => `  ${line}`).join('\n');
+
+// What fails, why, and Kebel's solution: what the user needs to decide.
+const explainProposal = (proposal, by) =>
+  [
+    `Qué falla: ${proposal.problem}`,
+    `Por qué: ${proposal.why}`,
+    `Solución que propone Kebel (${by}):`,
+    indent(proposal.fix),
+    `  Qué cambia: ${proposal.explanation}`,
+  ].join('\n');
+
 // What the AIs proposed, told so the user can decide: { story, fix }.
 async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log }) {
-  const rejected = `Se rechazó el cambio por esto: ${rejection}`;
   if (!portera) {
     log?.(`Sin hormiga soldado ni portera: la obrera (${obrera}) propone el arreglo...`);
     const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection });
-    const story = `Solo hay una IA (${obrera}), y es la que escribió el código: tómate su propuesta con cautela.\n${rejected}\nPropone este arreglo (${proposal.explanation}):\n${proposal.fix}`;
-    return { story, fix: proposal.fix };
+    const warning = `Solo hay una IA (${obrera}), y es la que escribió el código: tómate su propuesta con cautela.`;
+    return { story: `${warning}\n${explainProposal(proposal, obrera)}`, fix: proposal.fix };
   }
   const result = await runBackupArbitration({ runCapture, cwd, portera, obrera, diff, rejection, log });
-  const proposed = `La portera (${portera}) propuso este arreglo (${result.proposal.explanation}):\n${result.proposal.fix}`;
+  const proposed = explainProposal(result.proposal, portera);
   if (result.outcome === 'apply') {
-    const story = `${rejected}\n${proposed}\nLa portera y la obrera (${obrera}) acordaron este arreglo final (${result.reason}):\n${result.fix}`;
+    const corrected = result.fix === result.proposal.fix ? '' : ` La deja así:\n${indent(result.fix)}`;
+    const story = `${proposed}\nLa obrera (${obrera}) está de acuerdo: ${result.reason}.${corrected}`;
     return { story, fix: result.fix };
   }
-  const story = `${rejected}\n${proposed}\nLa obrera (${obrera}) no está de acuerdo: ${result.objection}`;
+  const story = `${proposed}\nLa obrera (${obrera}) no está de acuerdo: ${result.objection}`;
   return { story, fix: result.proposal.fix };
 }
 
