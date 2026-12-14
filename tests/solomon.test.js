@@ -88,20 +88,24 @@ test('runSolomon throws a clear error when there is no soldado and no portera an
   });
 });
 
-// The backup round: no soldado available, so the portera (codex) proposes and the obrera (claude) weighs it.
+// The backup round: no soldado available, so the portera (codex) proposes and negotiates with the obrera (claude).
 const PROPOSAL = JSON.stringify({
   problem: 'x.js:1 — falta el punto y coma',
   why: 'el import siguiente se une a esta línea',
   fix: 'const x = 1;',
   explanation: 'añade el punto y coma',
 });
-const backupProviders = ({ obreraAnswer, soldado }) => {
+const AGREE = '{"decision": "agree", "reason": "tiene razón"}';
+const counter = (reason, fix) => JSON.stringify({ decision: 'counter', reason, fix });
+// Each AI answers its replies in order; the soldado, if named, is out of quota.
+const backupProviders = ({ codex = [PROPOSAL], claude = [AGREE], soldado } = {}) => {
   const called = [];
+  const scripts = { codex: [...codex], claude: [...claude] };
   const runCapture = async (cmd) => {
     if (cmd === 'git') return { stdout: DIFF, stderr: '' };
     called.push(cmd);
     if (cmd === soldado) throw new Error('Individual quota reached');
-    return { stdout: cmd === 'codex' ? PROPOSAL : obreraAnswer, stderr: '' };
+    return { stdout: scripts[cmd].shift(), stderr: '' };
   };
   return { runCapture, called };
 };
@@ -111,46 +115,67 @@ const withBackupSetup = (roles, fn) =>
     await saveVerdict({ verdict: 'rejected', reason: 'falta ;', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
     await fn(cwd);
   });
-const APPLY = '{"decision": "apply", "reason": "tiene razón", "fix": "const x = 1;"}';
-const DISPUTE = '{"decision": "dispute", "reason": "el proyecto no usa punto y coma"}';
 
-test('when the portera and the obrera agree, the user still decides, with the agreed fix explained', async () => {
+test('when the portera and the obrera agree, the portera tells it in first person and the fix must be applied', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
     const lines = [];
-    const asked = [];
-    const askHumanApproval = async ({ promptText }) => asked.push(promptText) && false;
-    const { runCapture, called } = backupProviders({ obreraAnswer: APPLY });
-    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
+    const { runCapture, called } = backupProviders();
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
     assert.deepEqual(called, ['codex', 'claude']);
-    assert.equal(asked.length, 1);
     const shown = lines.join('\n');
-    assert.match(shown, /Qué falla: x\.js:1 — falta el punto y coma/);
+    assert.match(shown, /Soy la portera \(la IA codex, que revisa el código\)\. Hubo este error: x\.js:1 — falta el punto y coma/);
     assert.match(shown, /Por qué: el import siguiente se une a esta línea/);
-    assert.match(shown, /Solución que propone Kebel \(codex\)/);
-    assert.match(shown, /está de acuerdo.*tiene razón/);
+    assert.match(shown, /Lo señalé y propuse este arreglo:\n\s*const x = 1;/);
+    assert.match(shown, /La obrera \(la IA claude, que escribió el código\) y yo estamos de acuerdo: tiene razón/);
     assert.equal(record.verdict, 'rejected');
-    assert.match(record.reason, /const x = 1;/);
-    assert.match(record.reason, /kb review --staged/);
+    assert.equal(record.reviewer, 'codex');
+    assert.match(record.reason, /Aplica el arreglo y vuelve a ejecutar "kb review --staged":\nconst x = 1;/);
   });
 });
 
-test('with a single AI, that same AI proposes the fix, with a warning, and the user decides', async () => {
+test('when the obrera corrects the fix and the portera agrees, the corrected fix is the one to apply', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders({ codex: [PROPOSAL, AGREE], claude: [counter('falta exportarla', 'export const x = 1;')] });
+    const record = await runSolomon({ runCapture, cwd, log: () => {} });
+    assert.match(record.reason, /La obrera \(la IA claude, que escribió el código\) lo corrigió \(falta exportarla\) y lo dejamos así:\n\s*export const x = 1;/);
+    assert.match(record.reason, /"kb review --staged":\nexport const x = 1;/);
+    assert.equal(record.verdict, 'rejected');
+  });
+});
+
+test('without agreement after 3 rounds, the portera keeps its fix and tells the obrera objection', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders({
+      codex: [PROPOSAL, counter('así no compila', 'const x = 2;')],
+      claude: [counter('mejor 3', 'const x = 3;'), counter('sigo pensando que 3', 'const x = 3;')],
+    });
+    const record = await runSolomon({ runCapture, cwd, log: () => {} });
+    assert.match(record.reason, /No nos pusimos de acuerdo\. La obrera \(la IA claude, que escribió el código\) dice: sigo pensando que 3/);
+    assert.match(record.reason, /Como revisora, mantengo mi arreglo:\n\s*const x = 2;/);
+    assert.match(record.reason, /"kb review --staged":\nconst x = 2;/);
+    assert.equal(record.verdict, 'rejected');
+  });
+});
+
+test('with a single AI, that same AI proposes the fix, with a warning, and the fix must be applied', async () => {
   await withBackupSetup({ obrera: 'codex' }, async (cwd) => {
     const lines = [];
-    const { runCapture, called } = backupProviders({});
-    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval: async () => true });
+    const { runCapture, called } = backupProviders();
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
     assert.deepEqual(called, ['codex']);
-    assert.match(lines.join('\n'), /Solo hay una IA \(codex\).*escribió el código/);
-    assert.match(lines.join('\n'), /Qué falla: x\.js:1/);
-    assert.match(lines.join('\n'), /Solución que propone Kebel \(codex\):\n\s*const x = 1;/);
-    assert.equal(record.verdict, 'approved');
-    assert.equal(record.reviewer, 'human');
+    const shown = lines.join('\n');
+    assert.match(shown, /Soy la obrera \(la IA codex, que escribió el código\) y la única IA: tómate mi propuesta con cautela/);
+    assert.match(shown, /Hubo este error: x\.js:1/);
+    assert.match(shown, /propongo este arreglo:\n\s*const x = 1;/);
+    assert.equal(record.verdict, 'rejected');
+    assert.equal(record.reviewer, 'codex');
+    assert.match(record.reason, /"kb review --staged":\nconst x = 1;/);
   });
 });
 
 test('when the soldado AI fails, kb soldado falls back to the portera and the obrera and says why', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex', soldado: 'agy' }, async (cwd) => {
-    const { runCapture, called } = backupProviders({ obreraAnswer: APPLY, soldado: 'agy' });
+    const { runCapture, called } = backupProviders({ soldado: 'agy' });
     const lines = [];
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
     assert.deepEqual(called, ['agy', 'codex', 'claude']);
@@ -159,56 +184,21 @@ test('when the soldado AI fails, kb soldado falls back to the portera and the ob
   });
 });
 
-test('when the obrera disputes the fix, the user decides with both positions in front of them', async () => {
+test('running kb soldado again after a backup round still arbitrates the original rejection', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
-    const lines = [];
-    const askHumanApproval = async () => true;
-    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
-    const shown = lines.join('\n');
-    assert.match(shown, /Qué falla: x\.js:1 — falta el punto y coma/);
-    assert.match(shown, /Por qué: /);
-    assert.match(shown, /const x = 1;/);
-    assert.match(shown, /no está de acuerdo: el proyecto no usa punto y coma/);
-    assert.equal(record.verdict, 'approved');
-    assert.equal(record.reviewer, 'human');
-  });
-});
-
-test('when the user does not approve a disputed diff, the rejection stands with the proposed fix', async () => {
-  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
-    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: true, askHumanApproval: async () => false });
-    assert.equal(record.verdict, 'rejected');
-    assert.match(record.reason, /const x = 1;/);
-  });
-});
-
-test('a disputed diff without a terminal stops without asking and tells the AI to ask its user', async () => {
-  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
-    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    const askHumanApproval = async () => assert.fail('nobody to ask');
-    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false, askHumanApproval });
-    assert.equal(record.verdict, 'rejected');
-    assert.match(record.reason, /el proyecto no usa punto y coma/);
-    assert.match(record.reason, /tu usuario/);
-  });
-});
-
-test('running kb soldado again after a deferred dispute still arbitrates the original rejection', async () => {
-  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
-    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false });
+    const first = backupProviders();
+    await runSolomon({ runCapture: first.runCapture, cwd, log: () => {} });
 
     const prompts = [];
+    const { runCapture } = backupProviders();
     const recording = async (cmd, args, opts) => {
       if (cmd !== 'git') prompts.push(opts?.input ?? args.join(' '));
       return runCapture(cmd, args, opts);
     };
-    await runSolomon({ runCapture: recording, cwd, log: () => {}, isInteractive: true, askHumanApproval: async () => true });
+    await runSolomon({ runCapture: recording, cwd, log: () => {} });
 
     assert.match(prompts[0], /"falta ;"/);
-    assert.doesNotMatch(prompts[0], /le toca decidir/);
+    assert.doesNotMatch(prompts[0], /Hubo este error/);
   });
 });
 
