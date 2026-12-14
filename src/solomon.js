@@ -4,42 +4,46 @@ import { runProvider } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
 import { loadVerdict, saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
-import { runBackupArbitration, proposeFix } from './backupArbiter.js';
-import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
+import { negotiateFix, proposeFix } from './backupArbiter.js';
 
 const indent = (code) => code.split('\n').map((line) => `  ${line}`).join('\n');
 
-// What fails, why, and Kebel's solution: what the user needs to decide.
-const explainProposal = (proposal, by) =>
-  [
-    `Qué falla: ${proposal.problem}`,
-    `Por qué: ${proposal.why}`,
-    `Solución que propone Kebel (${by}):`,
-    indent(proposal.fix),
-    `  Qué cambia: ${proposal.explanation}`,
-  ].join('\n');
+// What failed, why, and the fix: what the user needs to understand it.
+const explainError = ({ problem, why, fix, explanation }, proposedAs) =>
+  [`Hubo este error: ${problem}`, `Por qué: ${why}`, `${proposedAs}:`, indent(fix), `  Qué cambia: ${explanation}`].join('\n');
 
-// What the AIs proposed, told so the user can decide: { story, fix }.
+// Who corrected the first fix into the agreed one, told by the portera.
+const describeCorrection = (corrector, fix) => {
+  const who = corrector.role === 'portera' ? 'Lo corregí' : `La obrera (${corrector.by}) lo corrigió`;
+  return `${who} (${corrector.reason}) y lo dejamos así:\n${indent(fix)}`;
+};
+
+// The portera tells the user, in first person, the error, its fix and how the talk with the obrera ended.
+function porteraStory({ portera, obrera, result }) {
+  const { proposal, fix, turns, agreed } = result;
+  const opening = `Soy la portera (${portera}). ${explainError(proposal, 'Lo señalé y propuse este arreglo')}`;
+  if (!agreed) {
+    const objection = turns.findLast((turn) => turn.role === 'obrera').reason;
+    return `${opening}\nNo nos pusimos de acuerdo. La obrera (${obrera}) dice: ${objection}\nComo revisora, mantengo mi arreglo:\n${indent(fix)}`;
+  }
+  const corrected = fix === proposal.fix ? '' : `\n${describeCorrection(turns.at(-2), fix)}`;
+  return `${opening}${corrected}\nLa obrera (${obrera}) y yo estamos de acuerdo: ${turns.at(-1).reason}`;
+}
+
+// The fix the AIs settled on, told so the user understands it: { story, fix }.
 async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log }) {
   if (!portera) {
     log?.(`Sin hormiga soldado ni portera: la obrera (${obrera}) propone el arreglo...`);
     const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection });
-    const warning = `Solo hay una IA (${obrera}), y es la que escribió el código: tómate su propuesta con cautela.`;
-    return { story: `${warning}\n${explainProposal(proposal, obrera)}`, fix: proposal.fix };
+    const warning = `Soy la obrera (${obrera}), la única IA, y escribí el código: tómate mi propuesta con cautela.`;
+    return { story: `${warning}\n${explainError(proposal, 'Para arreglarlo, propongo este arreglo')}`, fix: proposal.fix };
   }
-  const result = await runBackupArbitration({ runCapture, cwd, portera, obrera, diff, rejection, log });
-  const proposed = explainProposal(result.proposal, portera);
-  if (result.outcome === 'apply') {
-    const corrected = result.fix === result.proposal.fix ? '' : ` La deja así:\n${indent(result.fix)}`;
-    const story = `${proposed}\nLa obrera (${obrera}) está de acuerdo: ${result.reason}.${corrected}`;
-    return { story, fix: result.fix };
-  }
-  const story = `${proposed}\nLa obrera (${obrera}) no está de acuerdo: ${result.objection}`;
-  return { story, fix: result.proposal.fix };
+  const result = await negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, log });
+  return { story: porteraStory({ portera, obrera, result }), fix: result.fix };
 }
 
-// No soldado could arbitrate: the other AIs propose a fix, and the user always has the last word.
-async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, askHumanApproval }) {
+// No soldado could arbitrate: the change never passes as it is; the agreed fix must be applied.
+async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log }) {
   const portera = config?.roles?.portera ?? null;
   const obrera = config?.roles?.obrera;
   if (!obrera) {
@@ -48,25 +52,12 @@ async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, 
     );
   }
   const { story, fix } = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log });
-  log?.(`\nNo hay hormiga soldado: decides tú.\n${story}\n`);
-  const applyFix = `Aplica el arreglo y vuelve a ejecutar "kb review --staged":\n${fix}`;
-  if (!isInteractive) {
-    const reason = `No hay hormiga soldado: le toca decidir a tu usuario. Cuéntale esto y, si aprueba el cambio tal como está, que ejecute "kb soldado" en su terminal. Si no, ${applyFix}\n${story}`;
-    return { reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true };
-  }
-  const approved = await askHumanApproval({ promptText: '¿Apruebas el cambio tal como está, sin el arreglo? [s/N] ' });
-  const reason = approved ? `Lo aprobaste tú, tal como está.\n${story}` : `No lo aprobaste. ${applyFix}`;
-  return { reviewer: 'human', verdict: approved ? 'approved' : 'rejected', reason, backupArbiter: true };
+  log?.(`\nNo hay hormiga soldado.\n${story}\n`);
+  const reason = `${story}\nAplica el arreglo y vuelve a ejecutar "kb review --staged":\n${fix}`;
+  return { reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true };
 }
 
-export async function runSolomon({
-  runCapture,
-  cwd = process.cwd(),
-  solomon,
-  log,
-  isInteractive = false,
-  askHumanApproval = defaultAskHumanApproval,
-}) {
+export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log }) {
   const config = await loadConfig(cwd);
   const soldado = solomon ?? config?.roles?.soldado ?? null;
 
@@ -98,16 +89,7 @@ export async function runSolomon({
   const answer = soldado ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) : null;
   const outcome = answer
     ? { reviewer: soldado, ...parseVerdict(answer), solomon: true }
-    : await settleWithoutSoldado({
-        config,
-        runCapture,
-        cwd,
-        diff: diffForReviewer(diff),
-        rejection,
-        log,
-        isInteractive,
-        askHumanApproval,
-      });
+    : await settleWithoutSoldado({ config, runCapture, cwd, diff: diffForReviewer(diff), rejection, log });
 
   const record = {
     diffHash,
