@@ -4,43 +4,46 @@ import { runProvider } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
 import { loadVerdict, saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
-import { runBackupArbitration } from './backupArbiter.js';
+import { runBackupArbitration, proposeFix } from './backupArbiter.js';
 import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
 
-const describeDispute = ({ portera, obrera, rejection, result }) =>
-  [
-    `La portera (${portera}) rechazó el cambio: ${rejection}`,
-    `Propuso este arreglo (${result.proposal.explanation}):`,
-    result.proposal.fix,
-    `La obrera (${obrera}) no está de acuerdo: ${result.objection}`,
-  ].join('\n');
-
-// No soldado could arbitrate: the portera and the obrera settle it, and the user decides if they cannot.
-async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, askHumanApproval }) {
-  const portera = config?.roles?.portera;
-  const obrera = config?.roles?.obrera;
-  if (!portera || !obrera) {
-    throw new Error(
-      'No hay ninguna hormiga soldado disponible, y el desempate de reserva necesita una portera y una obrera configuradas. Elige una soldado con "kb init --reconfigure --roles soldado=<ia>".',
-    );
+// What the AIs proposed, told so the user can decide: { story, fix }.
+async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log }) {
+  const rejected = `Se rechazó el cambio por esto: ${rejection}`;
+  if (!portera) {
+    log?.(`Sin hormiga soldado ni portera: la obrera (${obrera}) propone el arreglo...`);
+    const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection });
+    const story = `Solo hay una IA (${obrera}), y es la que escribió el código: tómate su propuesta con cautela.\n${rejected}\nPropone este arreglo (${proposal.explanation}):\n${proposal.fix}`;
+    return { story, fix: proposal.fix };
   }
   const result = await runBackupArbitration({ runCapture, cwd, portera, obrera, diff, rejection, log });
+  const proposed = `La portera (${portera}) propuso este arreglo (${result.proposal.explanation}):\n${result.proposal.fix}`;
   if (result.outcome === 'apply') {
-    const reason = `La portera (${portera}) y la obrera (${obrera}) acordaron este arreglo. Aplícalo y vuelve a ejecutar "kb review --staged":\n${result.fix}\nMotivo de la obrera: ${result.reason}`;
-    return { reviewer: portera, verdict: 'rejected', reason, backupArbiter: true };
+    const story = `${rejected}\n${proposed}\nLa portera y la obrera (${obrera}) acordaron este arreglo final (${result.reason}):\n${result.fix}`;
+    return { story, fix: result.fix };
   }
-  const dispute = describeDispute({ portera, obrera, rejection, result });
-  log?.(`\nNo hay acuerdo y no hay hormiga soldado: decides tú.\n${dispute}\n`);
+  const story = `${rejected}\n${proposed}\nLa obrera (${obrera}) no está de acuerdo: ${result.objection}`;
+  return { story, fix: result.proposal.fix };
+}
+
+// No soldado could arbitrate: the other AIs propose a fix, and the user always has the last word.
+async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, askHumanApproval }) {
+  const portera = config?.roles?.portera ?? null;
+  const obrera = config?.roles?.obrera;
+  if (!obrera) {
+    throw new Error(
+      'No hay ninguna hormiga soldado disponible, y el desempate de reserva necesita al menos una IA configurada. Elige las IAs con "kb init --reconfigure".',
+    );
+  }
+  const { story, fix } = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log });
+  log?.(`\nNo hay hormiga soldado: decides tú.\n${story}\n`);
+  const applyFix = `Aplica el arreglo y vuelve a ejecutar "kb review --staged":\n${fix}`;
   if (!isInteractive) {
-    const reason = `No hay acuerdo y no hay hormiga soldado: le toca decidir a tu usuario. Cuéntale esto y, si aprueba el cambio tal como está, que ejecute "kb soldado" en su terminal.\n${dispute}`;
-    return { reviewer: portera, verdict: 'rejected', reason, backupArbiter: true };
+    const reason = `No hay hormiga soldado: le toca decidir a tu usuario. Cuéntale esto y, si aprueba el cambio tal como está, que ejecute "kb soldado" en su terminal. Si no, ${applyFix}\n${story}`;
+    return { reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true };
   }
-  const approved = await askHumanApproval({
-    promptText: '¿Apruebas el cambio tal como está, sin el arreglo de la portera? [s/N] ',
-  });
-  const reason = approved
-    ? `Lo aprobaste tú: la portera y la obrera no se pusieron de acuerdo.\n${dispute}`
-    : `No lo aprobaste. Aplica el arreglo de la portera y vuelve a ejecutar "kb review --staged":\n${result.proposal.fix}`;
+  const approved = await askHumanApproval({ promptText: '¿Apruebas el cambio tal como está, sin el arreglo? [s/N] ' });
+  const reason = approved ? `Lo aprobaste tú, tal como está.\n${story}` : `No lo aprobaste. ${applyFix}`;
   return { reviewer: 'human', verdict: approved ? 'approved' : 'rejected', reason, backupArbiter: true };
 }
 

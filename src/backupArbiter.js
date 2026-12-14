@@ -52,10 +52,14 @@ export function parseFixReview(raw) {
     : { decision: 'dispute', reason: review.reason };
 }
 
+export async function proposeFix({ runCapture, cwd, provider, diff, rejection }) {
+  const prompt = buildFixProposalPrompt({ diff, rejection });
+  return parseFixProposal(await runProvider({ runCapture, provider, prompt, cwd }));
+}
+
 export async function runBackupArbitration({ runCapture, cwd, portera, obrera, diff, rejection, log }) {
   log?.(`Sin hormiga soldado: la portera (${portera}) propone el arreglo...`);
-  const proposalPrompt = buildFixProposalPrompt({ diff, rejection });
-  const proposal = parseFixProposal(await runProvider({ runCapture, provider: portera, prompt: proposalPrompt, cwd }));
+  const proposal = await proposeFix({ runCapture, cwd, provider: portera, diff, rejection });
 
   log?.(`La obrera (${obrera}) valora el arreglo...`);
   const reviewPrompt = buildFixReviewPrompt({ diff, rejection, proposal });
