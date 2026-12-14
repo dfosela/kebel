@@ -79,12 +79,87 @@ test('runSolomon reads the solomon provider from .kebel/kebel.config.json when n
   });
 });
 
-test('runSolomon throws a clear error when no solomon provider is configured or given', async () => {
+test('runSolomon throws a clear error when there is no soldado and no portera and obrera to fall back on', async () => {
   await withTempDir(async (cwd) => {
     await saveVerdict({ verdict: 'rejected', reason: 'missing tests', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
-    const runCapture = async () => assert.fail('should not be called');
+    const runCapture = async (cmd) => (cmd === 'git' ? { stdout: DIFF, stderr: '' } : assert.fail('no AI to call'));
 
-    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /No hay una hormiga soldado configurada/);
+    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /hormiga soldado.*portera y una obrera/);
+  });
+});
+
+// The backup round: no soldado available, so the portera (codex) proposes and the obrera (claude) weighs it.
+const PROPOSAL = '{"fix": "const x = 1;", "explanation": "falta el punto y coma"}';
+const backupProviders = ({ obreraAnswer, soldado }) => {
+  const called = [];
+  const runCapture = async (cmd) => {
+    if (cmd === 'git') return { stdout: DIFF, stderr: '' };
+    called.push(cmd);
+    if (cmd === soldado) throw new Error('Individual quota reached');
+    return { stdout: cmd === 'codex' ? PROPOSAL : obreraAnswer, stderr: '' };
+  };
+  return { runCapture, called };
+};
+const withBackupSetup = (roles, fn) =>
+  withTempDir(async (cwd) => {
+    await saveConfig({ version: 1, roles }, cwd);
+    await saveVerdict({ verdict: 'rejected', reason: 'falta ;', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
+    await fn(cwd);
+  });
+const APPLY = '{"decision": "apply", "reason": "tiene razón", "fix": "const x = 1;"}';
+const DISPUTE = '{"decision": "dispute", "reason": "el proyecto no usa punto y coma"}';
+
+test('with no soldado configured, an agreed fix keeps the rejection and says what to apply', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture, called } = backupProviders({ obreraAnswer: APPLY });
+    const record = await runSolomon({ runCapture, cwd, log: () => {} });
+    assert.deepEqual(called, ['codex', 'claude']);
+    assert.equal(record.verdict, 'rejected');
+    assert.match(record.reason, /const x = 1;/);
+    assert.match(record.reason, /kb review --staged/);
+  });
+});
+
+test('when the soldado AI fails, kb soldado falls back to the portera and the obrera and says why', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex', soldado: 'agy' }, async (cwd) => {
+    const { runCapture, called } = backupProviders({ obreraAnswer: APPLY, soldado: 'agy' });
+    const lines = [];
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
+    assert.deepEqual(called, ['agy', 'codex', 'claude']);
+    assert.equal(record.verdict, 'rejected');
+    assert.match(lines.join('\n'), /agy.*no está disponible.*Individual quota reached/);
+  });
+});
+
+test('when the obrera disputes the fix, kb soldado stops and shows both positions for the user', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const lines = [];
+    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
+    const shown = lines.join('\n');
+    assert.match(shown, /falta ;/);
+    assert.match(shown, /const x = 1;/);
+    assert.match(shown, /el proyecto no usa punto y coma/);
+    assert.equal(record.verdict, 'rejected');
+    assert.match(record.reason, /el proyecto no usa punto y coma/);
+    assert.match(record.reason, /tu usuario/);
+  });
+});
+
+test('running kb soldado again after a deferred dispute still arbitrates the original rejection', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
+    await runSolomon({ runCapture, cwd, log: () => {} });
+
+    const prompts = [];
+    const recording = async (cmd, args, opts) => {
+      if (cmd !== 'git') prompts.push(opts?.input ?? args.join(' '));
+      return runCapture(cmd, args, opts);
+    };
+    await runSolomon({ runCapture: recording, cwd, log: () => {} });
+
+    assert.match(prompts[0], /"falta ;"/);
+    assert.doesNotMatch(prompts[0], /le toca decidir/);
   });
 });
 
