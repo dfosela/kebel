@@ -148,7 +148,7 @@ export async function runCli(
   if (argv[0] === 'soldado' || argv[0] === 'solomon') {
     if (argv[0] === 'solomon') log('Aviso: "kb solomon" ahora es "kb soldado". El nombre antiguo dejará de funcionar.');
     try {
-      const record = await runSolomon({ runCapture, log });
+      const record = await runSolomon({ runCapture, log, isInteractive, askHumanApproval });
       log(`Veredicto de la hormiga soldado: ${record.verdict} — ${record.reason}`);
       return record.verdict === 'approved' ? 0 : 1;
     } catch (error) {
