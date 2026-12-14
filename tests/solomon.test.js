@@ -84,7 +84,7 @@ test('runSolomon throws a clear error when there is no soldado and no portera an
     await saveVerdict({ verdict: 'rejected', reason: 'missing tests', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
     const runCapture = async (cmd) => (cmd === 'git' ? { stdout: DIFF, stderr: '' } : assert.fail('no AI to call'));
 
-    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /hormiga soldado.*portera y una obrera/);
+    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {} }), /hormiga soldado.*al menos una IA/);
   });
 });
 
@@ -109,14 +109,33 @@ const withBackupSetup = (roles, fn) =>
 const APPLY = '{"decision": "apply", "reason": "tiene razón", "fix": "const x = 1;"}';
 const DISPUTE = '{"decision": "dispute", "reason": "el proyecto no usa punto y coma"}';
 
-test('with no soldado configured, an agreed fix keeps the rejection and says what to apply', async () => {
+test('when the portera and the obrera agree, the user still decides, with the agreed fix explained', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const lines = [];
+    const asked = [];
+    const askHumanApproval = async ({ promptText }) => asked.push(promptText) && false;
     const { runCapture, called } = backupProviders({ obreraAnswer: APPLY });
-    const record = await runSolomon({ runCapture, cwd, log: () => {} });
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
     assert.deepEqual(called, ['codex', 'claude']);
+    assert.equal(asked.length, 1);
+    assert.match(lines.join('\n'), /acordaron/);
+    assert.match(lines.join('\n'), /tiene razón/);
     assert.equal(record.verdict, 'rejected');
     assert.match(record.reason, /const x = 1;/);
     assert.match(record.reason, /kb review --staged/);
+  });
+});
+
+test('with a single AI, that same AI proposes the fix, with a warning, and the user decides', async () => {
+  await withBackupSetup({ obrera: 'codex' }, async (cwd) => {
+    const lines = [];
+    const { runCapture, called } = backupProviders({});
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval: async () => true });
+    assert.deepEqual(called, ['codex']);
+    assert.match(lines.join('\n'), /Solo hay una IA \(codex\).*escribió el código/);
+    assert.match(lines.join('\n'), /const x = 1;/);
+    assert.equal(record.verdict, 'approved');
+    assert.equal(record.reviewer, 'human');
   });
 });
 
