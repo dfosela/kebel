@@ -6,6 +6,23 @@ Versionado semántico: MAJOR cuando algo rompe compatibilidad (formato de
 tarea/feature nueva (una card de `TASKS.md` completa), PATCH para fixes
 sin nueva funcionalidad.
 
+## [0.9.0] - 2026-12-14
+### Added
+- Árbitro de reserva: si no hay hormiga soldado, o su IA no responde, la portera
+  propone el arreglo y lo habla con la obrera hasta ponerse de acuerdo (3 rondas
+  como máximo). Después la portera te cuenta en primera persona qué falló, por
+  qué y su arreglo, diciendo qué IA es cada hormiga. Con una sola IA, esa misma
+  propone el arreglo y avisa de que escribió el código.
+- Tú aceptas el arreglo o lo corriges: en la terminal, o desde el chat de tu IA
+  con `kb soldado --corrige "lo que quieres"`. Las IAs lo rehacen con tu
+  corrección y te lo enseñan otra vez.
+
+### Changed
+- Sin hormiga soldado, el cambio nunca pasa sin arreglo: ya no existe "aprobar
+  tal como está". Solo una tercera IA puede anular a la portera.
+- Antigravity (`agy`) revisa con esfuerzo bajo: los mismos veredictos, menos
+  cuota y unas tres veces más rápido.
+
 ## [0.8.0] - 2026-12-10
 ### Added
 - Instalación con un solo copia y pega: le das a tu IA el enlace a `go.md` y ella
