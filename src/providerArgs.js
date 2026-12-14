@@ -31,7 +31,8 @@ const PROVIDERS = {
   // Gemini CLI rejects a bare `-p`; its value is appended to stdin, so a blank one is neutral.
   gemini: { baseArgs: ['-p', ' '], shellOnlyOnWindows: true },
   agy: {
-    baseArgs: ['--input-format', 'stream-json', '--output-format', 'stream-json', '-p='],
+    // Low effort: same verdicts on planted bugs and good diffs, fewer tokens, a third of the time.
+    baseArgs: ['--input-format', 'stream-json', '--output-format', 'stream-json', '--effort', 'low', '-p='],
     shellOnlyOnWindows: false,
     encodeInput: (prompt) => `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`,
     readOutput: readAgyResult,
