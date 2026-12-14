@@ -131,15 +131,35 @@ test('when the soldado AI fails, kb soldado falls back to the portera and the ob
   });
 });
 
-test('when the obrera disputes the fix, kb soldado stops and shows both positions for the user', async () => {
+test('when the obrera disputes the fix, the user decides with both positions in front of them', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
     const lines = [];
+    const askHumanApproval = async () => true;
     const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
+    const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval });
     const shown = lines.join('\n');
     assert.match(shown, /falta ;/);
     assert.match(shown, /const x = 1;/);
     assert.match(shown, /el proyecto no usa punto y coma/);
+    assert.equal(record.verdict, 'approved');
+    assert.equal(record.reviewer, 'human');
+  });
+});
+
+test('when the user does not approve a disputed diff, the rejection stands with the proposed fix', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
+    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: true, askHumanApproval: async () => false });
+    assert.equal(record.verdict, 'rejected');
+    assert.match(record.reason, /const x = 1;/);
+  });
+});
+
+test('a disputed diff without a terminal stops without asking and tells the AI to ask its user', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
+    const askHumanApproval = async () => assert.fail('nobody to ask');
+    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false, askHumanApproval });
     assert.equal(record.verdict, 'rejected');
     assert.match(record.reason, /el proyecto no usa punto y coma/);
     assert.match(record.reason, /tu usuario/);
@@ -149,14 +169,14 @@ test('when the obrera disputes the fix, kb soldado stops and shows both position
 test('running kb soldado again after a deferred dispute still arbitrates the original rejection', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
     const { runCapture } = backupProviders({ obreraAnswer: DISPUTE });
-    await runSolomon({ runCapture, cwd, log: () => {} });
+    await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false });
 
     const prompts = [];
     const recording = async (cmd, args, opts) => {
       if (cmd !== 'git') prompts.push(opts?.input ?? args.join(' '));
       return runCapture(cmd, args, opts);
     };
-    await runSolomon({ runCapture: recording, cwd, log: () => {} });
+    await runSolomon({ runCapture: recording, cwd, log: () => {}, isInteractive: true, askHumanApproval: async () => true });
 
     assert.match(prompts[0], /"falta ;"/);
     assert.doesNotMatch(prompts[0], /le toca decidir/);

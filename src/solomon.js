@@ -5,6 +5,7 @@ import { parseVerdict } from './verdictParser.js';
 import { loadVerdict, saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
 import { runBackupArbitration } from './backupArbiter.js';
+import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
 
 const describeDispute = ({ portera, obrera, rejection, result }) =>
   [
@@ -15,7 +16,7 @@ const describeDispute = ({ portera, obrera, rejection, result }) =>
   ].join('\n');
 
 // No soldado could arbitrate: the portera and the obrera settle it, and the user decides if they cannot.
-async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log }) {
+async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, askHumanApproval }) {
   const portera = config?.roles?.portera;
   const obrera = config?.roles?.obrera;
   if (!portera || !obrera) {
@@ -30,11 +31,27 @@ async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, 
   }
   const dispute = describeDispute({ portera, obrera, rejection, result });
   log?.(`\nNo hay acuerdo y no hay hormiga soldado: decides tú.\n${dispute}\n`);
-  const reason = `No hay acuerdo y no hay hormiga soldado: le toca decidir a tu usuario. Cuéntale esto.\n${dispute}`;
-  return { reviewer: portera, verdict: 'rejected', reason, backupArbiter: true };
+  if (!isInteractive) {
+    const reason = `No hay acuerdo y no hay hormiga soldado: le toca decidir a tu usuario. Cuéntale esto y, si aprueba el cambio tal como está, que ejecute "kb soldado" en su terminal.\n${dispute}`;
+    return { reviewer: portera, verdict: 'rejected', reason, backupArbiter: true };
+  }
+  const approved = await askHumanApproval({
+    promptText: '¿Apruebas el cambio tal como está, sin el arreglo de la portera? [s/N] ',
+  });
+  const reason = approved
+    ? `Lo aprobaste tú: la portera y la obrera no se pusieron de acuerdo.\n${dispute}`
+    : `No lo aprobaste. Aplica el arreglo de la portera y vuelve a ejecutar "kb review --staged":\n${result.proposal.fix}`;
+  return { reviewer: 'human', verdict: approved ? 'approved' : 'rejected', reason, backupArbiter: true };
 }
 
-export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log }) {
+export async function runSolomon({
+  runCapture,
+  cwd = process.cwd(),
+  solomon,
+  log,
+  isInteractive = false,
+  askHumanApproval = defaultAskHumanApproval,
+}) {
   const config = await loadConfig(cwd);
   const soldado = solomon ?? config?.roles?.soldado ?? null;
 
@@ -73,6 +90,8 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
         diff: diffForReviewer(diff),
         rejection,
         log,
+        isInteractive,
+        askHumanApproval,
       });
 
   const record = {
