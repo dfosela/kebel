@@ -4,7 +4,7 @@
 // a candidate verdict when it is alone on its own line(s) — this is also
 // what keeps a reviewer from being fooled by a JSON-shaped example merely
 // quoted inline inside a sentence (e.g. citing a diff/test fixture).
-function extractJsonObjects(text) {
+export function extractJsonObjects(text) {
   const candidates = [];
   for (let start = 0; start < text.length; start++) {
     if (text[start] !== '{') continue;
