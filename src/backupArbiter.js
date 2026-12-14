@@ -8,9 +8,13 @@ import { extractJsonObjects } from './verdictParser.js';
 const lastWith = (raw, isMatch) => extractJsonObjects(raw).findLast(isMatch);
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
 
-export function buildFixProposalPrompt({ diff, rejection }) {
-  return `Rechazaste este diff (git diff --cached) con este motivo: "${rejection}". No hay árbitro disponible, así que en vez de solo rechazar, propón el arreglo concreto.
+// The user's correction of a previous fix, for the AIs to follow when they redo it.
+const describeUserNote = (userNote) =>
+  userNote ? `\nTu usuario corrige el arreglo anterior: ${userNote}\nSíguela: tu arreglo debe recogerla.\n` : '';
 
+export function buildFixProposalPrompt({ diff, rejection, userNote }) {
+  return `Rechazaste este diff (git diff --cached) con este motivo: "${rejection}". No hay árbitro disponible, así que en vez de solo rechazar, propón el arreglo concreto.
+${describeUserNote(userNote)}
 La persona que decide puede no ser programadora: explícalo claro y concreto.
 
 Responde ÚNICAMENTE con un JSON exacto de esta forma, sin texto adicional antes ni después:
@@ -31,8 +35,8 @@ export function parseFixProposal(raw) {
   return Object.fromEntries(PROPOSAL_FIELDS.map((field) => [field, proposal[field]]));
 }
 
-export async function proposeFix({ runCapture, cwd, provider, diff, rejection }) {
-  const prompt = buildFixProposalPrompt({ diff, rejection });
+export async function proposeFix({ runCapture, cwd, provider, diff, rejection, userNote }) {
+  const prompt = buildFixProposalPrompt({ diff, rejection, userNote });
   return parseFixProposal(await runProvider({ runCapture, provider, prompt, cwd }));
 }
 
@@ -42,10 +46,10 @@ const ROLE_CONTEXT = {
   portera: 'Revisaste este diff (git diff --cached) y lo rechazaste',
 };
 
-export function buildNegotiationPrompt({ diff, rejection, proposal, fix, author, reason, role }) {
+export function buildNegotiationPrompt({ diff, rejection, proposal, fix, author, reason, role, userNote }) {
   const authorReason = reason ? `\nSu motivo: ${reason}` : '';
   return `${ROLE_CONTEXT[role]} con este motivo: "${rejection}".
-Qué falla: ${proposal.problem}
+${describeUserNote(userNote)}Qué falla: ${proposal.problem}
 Por qué: ${proposal.why}
 ${author} propone este arreglo:
 ${fix}${authorReason}
@@ -75,9 +79,9 @@ export function parseNegotiationReply(raw, role) {
 // The portera proposes a fix and both ants take turns reviewing the latest one until
 // one agrees or the rounds run out. Without agreement the portera's fix stands: the
 // author of the code cannot overrule its reviewer (Karajan's no-self-arbitration rule).
-export async function negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, log }) {
+export async function negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, userNote, log }) {
   log?.(`Sin hormiga soldado: la portera (${portera}) propone el arreglo...`);
-  const proposal = await proposeFix({ runCapture, cwd, provider: portera, diff, rejection });
+  const proposal = await proposeFix({ runCapture, cwd, provider: portera, diff, rejection, userNote });
   const ants = { portera, obrera };
   const turns = [];
   let latest = { fix: proposal.fix, author: portera, reason: null };
@@ -85,7 +89,7 @@ export async function negotiateFix({ runCapture, cwd, portera, obrera, diff, rej
   let role = 'obrera';
   for (let round = 1; round <= MAX_NEGOTIATION_ROUNDS; round += 1) {
     log?.(`La ${role} (${ants[role]}) valora el arreglo (ronda ${round})...`);
-    const prompt = buildNegotiationPrompt({ diff, rejection, proposal, ...latest, role });
+    const prompt = buildNegotiationPrompt({ diff, rejection, proposal, ...latest, role, userNote });
     const reply = parseNegotiationReply(await runProvider({ runCapture, provider: ants[role], prompt, cwd }), role);
     turns.push({ by: ants[role], role, ...reply });
     if (reply.decision === 'agree') return { agreed: true, proposal, fix: latest.fix, turns };

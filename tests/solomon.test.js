@@ -184,6 +184,52 @@ test('when the soldado AI fails, kb soldado falls back to the portera and the ob
   });
 });
 
+test('in a terminal the user accepts the fix with Enter, and it must be applied', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const asked = [];
+    const promptLine = async (text) => asked.push(text) && '';
+    const { runCapture, called } = backupProviders();
+    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: true, promptLine });
+    assert.deepEqual(called, ['codex', 'claude']);
+    assert.match(asked[0], /Enter para aceptarlo.*escribe qué corregirías/);
+    assert.equal(record.verdict, 'rejected');
+    assert.match(record.reason, /Aceptaste el arreglo\. Aplícalo y vuelve a ejecutar "kb review --staged":\nconst x = 1;/);
+  });
+});
+
+test('in a terminal the user corrects the fix: it goes back to the AIs and is shown again', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const answers = ['usa let', 's'];
+    const lines = [];
+    const prompts = [];
+    const { runCapture } = backupProviders({
+      codex: [PROPOSAL, JSON.stringify({ ...JSON.parse(PROPOSAL), fix: 'let x = 1;' })],
+      claude: [AGREE, AGREE],
+    });
+    const recording = async (cmd, args, opts) => {
+      if (cmd === 'codex') prompts.push(opts?.input ?? args.join(' '));
+      return runCapture(cmd, args, opts);
+    };
+    const record = await runSolomon({
+      runCapture: recording, cwd, log: (l) => lines.push(l), isInteractive: true, promptLine: async () => answers.shift(),
+    });
+    assert.match(prompts[1], /Tu usuario corrige el arreglo anterior: usa let\nEl arreglo anterior era:\nconst x = 1;/);
+    assert.equal(lines.filter((line) => line.includes('Hubo este error')).length, 2);
+    assert.match(record.reason, /"kb review --staged":\nlet x = 1;/);
+  });
+});
+
+test('without a terminal kb soldado asks nothing and tells the AI to tell its user, who can correct it', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders();
+    const promptLine = async () => assert.fail('nobody to ask');
+    const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false, promptLine });
+    assert.equal(record.verdict, 'rejected');
+    assert.match(record.reason, /Cuéntaselo a tu usuario.*"kb soldado" en su terminal/s);
+    assert.match(record.reason, /"kb review --staged":\nconst x = 1;/);
+  });
+});
+
 test('running kb soldado again after a backup round still arbitrates the original rejection', async () => {
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
     const first = backupProviders();

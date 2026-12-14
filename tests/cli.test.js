@@ -322,16 +322,14 @@ test('kb soldado delegates to the injected runSolomon and exits 0 on approval', 
   assert.doesNotMatch(written, /kb solomon/);
 });
 
-test('kb soldado tells the arbitration whether a person can be asked, and how to ask them', async () => {
+test('kb soldado tells the arbitration whether a person can be asked in the terminal', async () => {
   let received;
   const runSolomon = async (deps) => {
     received = deps;
     return { verdict: 'approved', reason: 'ok' };
   };
-  const askHumanApproval = async () => true;
-  await runCli(['soldado'], { version: '0.1.0', stdout: { write: () => {} }, runSolomon, isInteractive: true, askHumanApproval });
+  await runCli(['soldado'], { version: '0.1.0', stdout: { write: () => {} }, runSolomon, isInteractive: true });
   assert.equal(received.isInteractive, true);
-  assert.equal(received.askHumanApproval, askHumanApproval);
 });
 
 test('kb solomon still arbitrates, but says the command is now kb soldado', async () => {

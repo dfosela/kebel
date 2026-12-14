@@ -79,6 +79,14 @@ test('negotiateFix: after 3 rounds without agreement the portera fix stands and 
   assert.equal(prompts.codex.length + prompts.claude.length, 4);
 });
 
+test('negotiateFix: the user correction reaches both the portera and the obrera', async () => {
+  const { runCapture, prompts } = scriptedProviders({ codex: [PROPOSAL_JSON], claude: [agree('ok')] });
+  const userNote = 'usa let en vez de const';
+  await negotiateFix({ runCapture, portera: 'codex', obrera: 'claude', diff: DIFF, rejection: REJECTION, userNote });
+  assert.match(prompts.codex[0], /Tu usuario corrige el arreglo anterior: usa let en vez de const/);
+  assert.match(prompts.claude[0], /Tu usuario corrige el arreglo anterior: usa let en vez de const/);
+});
+
 test('parseNegotiationReply requires a reason, and a fix to counter', () => {
   assert.deepEqual(parseNegotiationReply(agree('ok'), 'obrera'), { decision: 'agree', reason: 'ok' });
   assert.deepEqual(parseNegotiationReply(counter('no', 'y'), 'portera'), { decision: 'counter', reason: 'no', fix: 'y' });

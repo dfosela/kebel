@@ -5,6 +5,7 @@ import { parseVerdict } from './verdictParser.js';
 import { loadVerdict, saveVerdict } from './verdictStore.js';
 import { loadConfig } from './kebelConfig.js';
 import { negotiateFix, proposeFix } from './backupArbiter.js';
+import { promptLine as defaultPromptLine } from './humanApproval.js';
 
 const indent = (code) => code.split('\n').map((line) => `  ${line}`).join('\n');
 
@@ -37,19 +38,23 @@ function porteraStory({ portera, obrera, result }) {
 }
 
 // The fix the AIs settled on, told so the user understands it: { story, fix }.
-async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log }) {
+async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, userNote, log }) {
   if (!portera) {
     log?.(`Sin hormiga soldado ni portera: la obrera (${obrera}) propone el arreglo...`);
-    const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection });
+    const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection, userNote });
     const warning = `Soy ${introduce('obrera', obrera)} y la única IA: tómate mi propuesta con cautela.`;
     return { story: `${warning}\n${explainError(proposal, 'Para arreglarlo, propongo este arreglo')}`, fix: proposal.fix };
   }
-  const result = await negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, log });
+  const result = await negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, userNote, log });
   return { story: porteraStory({ portera, obrera, result }), fix: result.fix };
 }
 
-// No soldado could arbitrate: the change never passes as it is; the agreed fix must be applied.
-async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log }) {
+const ACCEPT_PROMPT = '¿Aceptas el arreglo? Pulsa Enter para aceptarlo, o escribe qué corregirías: ';
+const accepts = (answer) => /^(|s|si|sí|y|yes)$/i.test(answer.trim());
+
+// No soldado could arbitrate: the change never passes as it is. The user accepts the fix,
+// or corrects it and the AIs redo it, until the user accepts one.
+async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, log, isInteractive, promptLine }) {
   const portera = config?.roles?.portera ?? null;
   const obrera = config?.roles?.obrera;
   if (!obrera) {
@@ -57,13 +62,30 @@ async function settleWithoutSoldado({ config, runCapture, cwd, diff, rejection, 
       'No hay ninguna hormiga soldado disponible, y el desempate de reserva necesita al menos una IA configurada. Elige las IAs con "kb init --reconfigure".',
     );
   }
-  const { story, fix } = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, log });
-  log?.(`\nNo hay hormiga soldado.\n${story}\n`);
-  const reason = `${story}\nAplica el arreglo y vuelve a ejecutar "kb review --staged":\n${fix}`;
-  return { reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true };
+  const settled = (reason) => ({ reviewer: portera ?? obrera, verdict: 'rejected', reason, backupArbiter: true });
+  let userNote;
+  for (;;) {
+    const { story, fix } = await proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, rejection, userNote, log });
+    log?.(`\nNo hay hormiga soldado.\n${story}\n`);
+    const applyFix = `vuelve a ejecutar "kb review --staged":\n${fix}`;
+    if (!isInteractive) {
+      const tellUser = 'Cuéntaselo a tu usuario: si quiere corregir el arreglo, que ejecute "kb soldado" en su terminal.';
+      return settled(`${story}\n${tellUser}\nAplica el arreglo y ${applyFix}`);
+    }
+    const answer = await promptLine(ACCEPT_PROMPT);
+    if (accepts(answer)) return settled(`${story}\nAceptaste el arreglo. Aplícalo y ${applyFix}`);
+    userNote = `${answer.trim()}\nEl arreglo anterior era:\n${fix}`;
+  }
 }
 
-export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log }) {
+export async function runSolomon({
+  runCapture,
+  cwd = process.cwd(),
+  solomon,
+  log,
+  isInteractive = false,
+  promptLine = defaultPromptLine,
+}) {
   const config = await loadConfig(cwd);
   const soldado = solomon ?? config?.roles?.soldado ?? null;
 
@@ -95,7 +117,16 @@ export async function runSolomon({ runCapture, cwd = process.cwd(), solomon, log
   const answer = soldado ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) : null;
   const outcome = answer
     ? { reviewer: soldado, ...parseVerdict(answer), solomon: true }
-    : await settleWithoutSoldado({ config, runCapture, cwd, diff: diffForReviewer(diff), rejection, log });
+    : await settleWithoutSoldado({
+        config,
+        runCapture,
+        cwd,
+        diff: diffForReviewer(diff),
+        rejection,
+        log,
+        isInteractive,
+        promptLine,
+      });
 
   const record = {
     diffHash,
