@@ -12,22 +12,28 @@ const indent = (code) => code.split('\n').map((line) => `  ${line}`).join('\n');
 const explainError = ({ problem, why, fix, explanation }, proposedAs) =>
   [`Hubo este error: ${problem}`, `Por qué: ${why}`, `${proposedAs}:`, indent(fix), `  Qué cambia: ${explanation}`].join('\n');
 
+// Each ant introduced with its AI and what it does, so a non-programmer follows who is who.
+const ROLE_DUTIES = { portera: 'que revisa el código', obrera: 'que escribió el código' };
+const introduce = (role, provider) => `la ${role} (la IA ${provider}, ${ROLE_DUTIES[role]})`;
+const capitalize = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
+
 // Who corrected the first fix into the agreed one, told by the portera.
 const describeCorrection = (corrector, fix) => {
-  const who = corrector.role === 'portera' ? 'Lo corregí' : `La obrera (${corrector.by}) lo corrigió`;
+  const who = corrector.role === 'portera' ? 'Lo corregí' : `${capitalize(introduce('obrera', corrector.by))} lo corrigió`;
   return `${who} (${corrector.reason}) y lo dejamos así:\n${indent(fix)}`;
 };
 
 // The portera tells the user, in first person, the error, its fix and how the talk with the obrera ended.
 function porteraStory({ portera, obrera, result }) {
   const { proposal, fix, turns, agreed } = result;
-  const opening = `Soy la portera (${portera}). ${explainError(proposal, 'Lo señalé y propuse este arreglo')}`;
+  const opening = `Soy ${introduce('portera', portera)}. ${explainError(proposal, 'Lo señalé y propuse este arreglo')}`;
+  const theObrera = capitalize(introduce('obrera', obrera));
   if (!agreed) {
     const objection = turns.findLast((turn) => turn.role === 'obrera').reason;
-    return `${opening}\nNo nos pusimos de acuerdo. La obrera (${obrera}) dice: ${objection}\nComo revisora, mantengo mi arreglo:\n${indent(fix)}`;
+    return `${opening}\nNo nos pusimos de acuerdo. ${theObrera} dice: ${objection}\nComo revisora, mantengo mi arreglo:\n${indent(fix)}`;
   }
   const corrected = fix === proposal.fix ? '' : `\n${describeCorrection(turns.at(-2), fix)}`;
-  return `${opening}${corrected}\nLa obrera (${obrera}) y yo estamos de acuerdo: ${turns.at(-1).reason}`;
+  return `${opening}${corrected}\n${theObrera} y yo estamos de acuerdo: ${turns.at(-1).reason}`;
 }
 
 // The fix the AIs settled on, told so the user understands it: { story, fix }.
@@ -35,7 +41,7 @@ async function proposeWithoutSoldado({ portera, obrera, runCapture, cwd, diff, r
   if (!portera) {
     log?.(`Sin hormiga soldado ni portera: la obrera (${obrera}) propone el arreglo...`);
     const proposal = await proposeFix({ runCapture, cwd, provider: obrera, diff, rejection });
-    const warning = `Soy la obrera (${obrera}), la única IA, y escribí el código: tómate mi propuesta con cautela.`;
+    const warning = `Soy ${introduce('obrera', obrera)} y la única IA: tómate mi propuesta con cautela.`;
     return { story: `${warning}\n${explainError(proposal, 'Para arreglarlo, propongo este arreglo')}`, fix: proposal.fix };
   }
   const result = await negotiateFix({ runCapture, cwd, portera, obrera, diff, rejection, log });

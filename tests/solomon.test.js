@@ -123,10 +123,10 @@ test('when the portera and the obrera agree, the portera tells it in first perso
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
     assert.deepEqual(called, ['codex', 'claude']);
     const shown = lines.join('\n');
-    assert.match(shown, /Soy la portera \(codex\)\. Hubo este error: x\.js:1 — falta el punto y coma/);
+    assert.match(shown, /Soy la portera \(la IA codex, que revisa el código\)\. Hubo este error: x\.js:1 — falta el punto y coma/);
     assert.match(shown, /Por qué: el import siguiente se une a esta línea/);
     assert.match(shown, /Lo señalé y propuse este arreglo:\n\s*const x = 1;/);
-    assert.match(shown, /La obrera \(claude\) y yo estamos de acuerdo: tiene razón/);
+    assert.match(shown, /La obrera \(la IA claude, que escribió el código\) y yo estamos de acuerdo: tiene razón/);
     assert.equal(record.verdict, 'rejected');
     assert.equal(record.reviewer, 'codex');
     assert.match(record.reason, /Aplica el arreglo y vuelve a ejecutar "kb review --staged":\nconst x = 1;/);
@@ -137,7 +137,7 @@ test('when the obrera corrects the fix and the portera agrees, the corrected fix
   await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
     const { runCapture } = backupProviders({ codex: [PROPOSAL, AGREE], claude: [counter('falta exportarla', 'export const x = 1;')] });
     const record = await runSolomon({ runCapture, cwd, log: () => {} });
-    assert.match(record.reason, /La obrera \(claude\) lo corrigió \(falta exportarla\) y lo dejamos así:\n\s*export const x = 1;/);
+    assert.match(record.reason, /La obrera \(la IA claude, que escribió el código\) lo corrigió \(falta exportarla\) y lo dejamos así:\n\s*export const x = 1;/);
     assert.match(record.reason, /"kb review --staged":\nexport const x = 1;/);
     assert.equal(record.verdict, 'rejected');
   });
@@ -150,7 +150,7 @@ test('without agreement after 3 rounds, the portera keeps its fix and tells the 
       claude: [counter('mejor 3', 'const x = 3;'), counter('sigo pensando que 3', 'const x = 3;')],
     });
     const record = await runSolomon({ runCapture, cwd, log: () => {} });
-    assert.match(record.reason, /No nos pusimos de acuerdo\. La obrera \(claude\) dice: sigo pensando que 3/);
+    assert.match(record.reason, /No nos pusimos de acuerdo\. La obrera \(la IA claude, que escribió el código\) dice: sigo pensando que 3/);
     assert.match(record.reason, /Como revisora, mantengo mi arreglo:\n\s*const x = 2;/);
     assert.match(record.reason, /"kb review --staged":\nconst x = 2;/);
     assert.equal(record.verdict, 'rejected');
@@ -164,7 +164,7 @@ test('with a single AI, that same AI proposes the fix, with a warning, and the f
     const record = await runSolomon({ runCapture, cwd, log: (l) => lines.push(l) });
     assert.deepEqual(called, ['codex']);
     const shown = lines.join('\n');
-    assert.match(shown, /Soy la obrera \(codex\), la única IA, y escribí el código: tómate mi propuesta con cautela/);
+    assert.match(shown, /Soy la obrera \(la IA codex, que escribió el código\) y la única IA: tómate mi propuesta con cautela/);
     assert.match(shown, /Hubo este error: x\.js:1/);
     assert.match(shown, /propongo este arreglo:\n\s*const x = 1;/);
     assert.equal(record.verdict, 'rejected');
