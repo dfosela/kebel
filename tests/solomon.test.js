@@ -129,7 +129,8 @@ test('when the portera and the obrera agree, the portera tells it in first perso
     assert.match(shown, /La obrera \(la IA claude, que escribió el código\) y yo estamos de acuerdo: tiene razón/);
     assert.equal(record.verdict, 'rejected');
     assert.equal(record.reviewer, 'codex');
-    assert.match(record.reason, /Aplica el arreglo y vuelve a ejecutar "kb review --staged":\nconst x = 1;/);
+    assert.match(record.reason, /aplica el arreglo y vuelve a ejecutar "kb review --staged":\nconst x = 1;/);
+    assert.equal(record.fix, 'const x = 1;');
   });
 });
 
@@ -225,8 +226,37 @@ test('without a terminal kb soldado asks nothing and tells the AI to tell its us
     const promptLine = async () => assert.fail('nobody to ask');
     const record = await runSolomon({ runCapture, cwd, log: () => {}, isInteractive: false, promptLine });
     assert.equal(record.verdict, 'rejected');
-    assert.match(record.reason, /Cuéntaselo a tu usuario.*"kb soldado" en su terminal/s);
+    assert.match(record.reason, /Enséñale esto a tu usuario tal cual/);
+    assert.match(record.reason, /kb soldado --corrige "<lo que pide tu usuario>"/);
+    assert.match(record.reason, /Si lo acepta, aplica el arreglo/);
     assert.match(record.reason, /"kb review --staged":\nconst x = 1;/);
+  });
+});
+
+test('kb soldado --corrige sends the user correction and the previous fix back to the AIs, without a terminal', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    await runSolomon({ runCapture: backupProviders().runCapture, cwd, log: () => {} });
+    const prompts = [];
+    const { runCapture } = backupProviders({ codex: [JSON.stringify({ ...JSON.parse(PROPOSAL), fix: 'let x = 1;' })] });
+    const recording = async (cmd, args, opts) => {
+      if (cmd === 'codex') prompts.push(opts?.input ?? args.join(' '));
+      return runCapture(cmd, args, opts);
+    };
+    const record = await runSolomon({ runCapture: recording, cwd, log: () => {}, correction: '  usa let ' });
+    assert.match(prompts[0], /"falta ;"/);
+    assert.match(prompts[0], /Tu usuario corrige el arreglo anterior: usa let\nEl arreglo anterior era:\nconst x = 1;/);
+    assert.match(record.reason, /^Corrección que pidió tu usuario: usa let\n/);
+    assert.match(record.reason, /"kb review --staged":\nlet x = 1;/);
+    assert.equal(record.verdict, 'rejected');
+  });
+});
+
+test('kb soldado --corrige needs a previous backup fix and a non-empty correction', async () => {
+  await withBackupSetup({ obrera: 'claude', portera: 'codex' }, async (cwd) => {
+    const { runCapture } = backupProviders();
+    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {}, correction: 'usa let' }), /no hay un arreglo que corregir/i);
+    await runSolomon({ runCapture, cwd, log: () => {} });
+    await assert.rejects(runSolomon({ runCapture, cwd, log: () => {}, correction: '   ' }), /--corrige.*vacía/);
   });
 });
 

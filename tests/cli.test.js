@@ -332,6 +332,19 @@ test('kb soldado tells the arbitration whether a person can be asked in the term
   assert.equal(received.isInteractive, true);
 });
 
+test('kb soldado --corrige passes the user correction to the arbitration, empty when the text is missing', async () => {
+  const received = [];
+  const runSolomon = async (deps) => {
+    received.push(deps.correction);
+    return { verdict: 'rejected', reason: 'r' };
+  };
+  const deps = { version: '0.1.0', stdout: { write: () => {} }, runSolomon };
+  await runCli(['soldado', '--corrige', 'usa let'], deps);
+  await runCli(['soldado', '--corrige'], deps);
+  await runCli(['soldado'], deps);
+  assert.deepEqual(received, ['usa let', '', undefined]);
+});
+
 test('kb solomon still arbitrates, but says the command is now kb soldado', async () => {
   const fakeRunSolomon = async () => ({ verdict: 'approved', reason: 'false alarm', solomon: true });
   let written = '';
