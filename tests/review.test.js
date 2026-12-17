@@ -58,6 +58,73 @@ test('reviewStaged does not send lockfile contents to the reviewer but still bin
   });
 });
 
+// A staged diff adding `lines` lines to `file`.
+const addedLines = (file, lines) =>
+  `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${Array.from({ length: lines }, (_, i) => `+line ${i}`).join('\n')}\n`;
+
+// A runCapture where git answers `diff` and any AI call is recorded.
+const bigDiffSetup = (diff) => {
+  const aiCalls = [];
+  const runCapture = async (cmd) => {
+    if (cmd === 'git') return { stdout: diff, stderr: '' };
+    aiCalls.push(cmd);
+    return { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+  };
+  return { runCapture, aiCalls };
+};
+const passingTests = async () => ({ ran: true, ok: true });
+
+test('a change over 250 lines of code: in a terminal the user decides, and "no" stops before tests and AI', async () => {
+  await withTempDir(async (cwd) => {
+    const { runCapture, aiCalls } = bigDiffSetup(addedLines('src/big.js', 251));
+    const lines = [];
+    const runProjectTests = async () => assert.fail('a cancelled review runs no tests');
+    const askHumanApproval = async ({ promptText }) => {
+      assert.match(promptText, /¿Revisarlo igualmente\?/);
+      return false;
+    };
+    await assert.rejects(
+      reviewStaged({ runCapture, reviewer: 'codex', cwd, log: (l) => lines.push(l), isInteractive: true, askHumanApproval, runProjectTests }),
+      /Revisión cancelada: parte el cambio/,
+    );
+    assert.match(lines.join('\n'), /251 líneas de código añadidas.*250/s);
+    assert.deepEqual(aiCalls, []);
+  });
+});
+
+test('a change over 250 lines of code is reviewed when the user says yes', async () => {
+  await withTempDir(async (cwd) => {
+    const { runCapture, aiCalls } = bigDiffSetup(addedLines('src/big.js', 300));
+    const record = await reviewStaged({
+      runCapture, reviewer: 'codex', cwd, log: () => {}, isInteractive: true, askHumanApproval: async () => true, runProjectTests: passingTests,
+    });
+    assert.deepEqual(aiCalls, ['codex']);
+    assert.equal(record.verdict, 'approved');
+  });
+});
+
+test('a change over 250 lines of code without a terminal stops and tells the AI to split it or ask its user', async () => {
+  await withTempDir(async (cwd) => {
+    const { runCapture, aiCalls } = bigDiffSetup(addedLines('src/big.js', 251));
+    const askHumanApproval = async () => assert.fail('nobody to ask');
+    await assert.rejects(
+      reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {}, isInteractive: false, askHumanApproval, runProjectTests: passingTests }),
+      /Pártelo en PRs más pequeñas.*tu usuario.*"kb review --staged" en su terminal/s,
+    );
+    assert.deepEqual(aiCalls, []);
+  });
+});
+
+test('tests and lockfiles do not count towards the 250 lines', async () => {
+  await withTempDir(async (cwd) => {
+    const diff = addedLines('tests/big.test.js', 400) + addedLines('package-lock.json', 900) + addedLines('src/small.js', 250);
+    const { runCapture, aiCalls } = bigDiffSetup(diff);
+    const askHumanApproval = async () => assert.fail('a small change asks nothing');
+    await reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {}, isInteractive: true, askHumanApproval, runProjectTests: passingTests });
+    assert.deepEqual(aiCalls, ['codex']);
+  });
+});
+
 // Issue #96: the reviewer claimed tests were broken because it never knew they pass.
 test('reviewStaged rejects without calling the AI when the project tests fail', async () => {
   await withTempDir(async (cwd) => {

@@ -157,7 +157,7 @@ export async function runCli(
   }
   if (argv[0] === 'review' && argv.includes('--staged')) {
     try {
-      const record = await reviewStaged({ runCapture, log });
+      const record = await reviewStaged({ runCapture, log, isInteractive });
       const securityNote = record.securityFinding ? ' (hallazgo de seguridad)' : '';
       log(`Veredicto: ${record.verdict}${securityNote} — ${record.reason}`);
       return record.verdict === 'approved' ? 0 : 1;

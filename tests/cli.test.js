@@ -391,6 +391,16 @@ test('kb soldado delegates to the injected runSolomon and exits 0 on approval', 
   assert.doesNotMatch(written, /kb solomon/);
 });
 
+test('kb review --staged tells the review whether a person can be asked about a big change', async () => {
+  let received;
+  const reviewStaged = async (deps) => {
+    received = deps;
+    return { verdict: 'approved', reason: 'ok' };
+  };
+  await runCli(['review', '--staged'], { version: '0.1.0', stdout: { write: () => {} }, reviewStaged, isInteractive: true });
+  assert.equal(received.isInteractive, true);
+});
+
 test('kb soldado tells the arbitration whether a person can be asked in the terminal', async () => {
   let received;
   const runSolomon = async (deps) => {
