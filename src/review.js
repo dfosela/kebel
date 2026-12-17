@@ -102,6 +102,11 @@ export async function reviewStaged({
   summarizeDiff = defaultSummarizeDiff,
   askHumanApproval = defaultAskHumanApproval,
   isInteractive = false,
+  // The CLI passes a live progress line; by default the wait is just announced.
+  progress = async (label, task) => {
+    log?.(`${label}...`);
+    return task();
+  },
 }) {
   const config = await loadConfig(cwd);
   const effectiveReviewer = reviewer ?? config?.roles?.portera ?? null;
@@ -149,8 +154,9 @@ export async function reviewStaged({
     ? 'Los tests del proyecto pasan (npm test), ya comprobado antes de esta revisión.'
     : 'El proyecto no tiene un script "test": no se ha ejecutado ningún test.';
   const prompt = buildReviewPrompt(diffForReviewer(diff), testsNote);
-  log?.(`Revisando con ${effectiveReviewer}...`);
-  const answer = await runProvider({ runCapture, provider: effectiveReviewer, prompt, cwd });
+  const answer = await progress(`Revisando con ${effectiveReviewer}`, () =>
+    runProvider({ runCapture, provider: effectiveReviewer, prompt, cwd }),
+  );
   const { verdict, reason, securityFinding } = parseVerdict(answer);
 
   const record = {

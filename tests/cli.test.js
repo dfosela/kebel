@@ -399,6 +399,7 @@ test('kb review --staged tells the review whether a person can be asked about a 
   };
   await runCli(['review', '--staged'], { version: '0.1.0', stdout: { write: () => {} }, reviewStaged, isInteractive: true });
   assert.equal(received.isInteractive, true);
+  assert.equal(typeof received.progress, 'function');
 });
 
 test('kb soldado tells the arbitration whether a person can be asked in the terminal', async () => {
@@ -409,6 +410,7 @@ test('kb soldado tells the arbitration whether a person can be asked in the term
   };
   await runCli(['soldado'], { version: '0.1.0', stdout: { write: () => {} }, runSolomon, isInteractive: true });
   assert.equal(received.isInteractive, true);
+  assert.equal(typeof received.progress, 'function');
 });
 
 test('kb soldado --corrige passes the user correction to the arbitration, empty when the text is missing', async () => {

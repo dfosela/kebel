@@ -125,6 +125,20 @@ test('tests and lockfiles do not count towards the 250 lines', async () => {
   });
 });
 
+test('the wait for the reviewer goes through the progress line, named after the AI', async () => {
+  await withTempDir(async (cwd) => {
+    const { runCapture } = bigDiffSetup(addedLines('src/x.js', 1));
+    const labels = [];
+    const progress = async (label, task) => {
+      labels.push(label);
+      return task();
+    };
+    const record = await reviewStaged({ runCapture, reviewer: 'codex', cwd, log: () => {}, progress, runProjectTests: passingTests });
+    assert.deepEqual(labels, ['Revisando con codex']);
+    assert.equal(record.verdict, 'approved');
+  });
+});
+
 // Issue #96: the reviewer claimed tests were broken because it never knew they pass.
 test('reviewStaged rejects without calling the AI when the project tests fail', async () => {
   await withTempDir(async (cwd) => {
