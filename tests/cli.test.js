@@ -37,6 +37,42 @@ test('kb checks for a newer Kebel before every command, but not for the internal
   assert.deepEqual(checked, ['0.9.0']);
 });
 
+test('kb reminds about missing AIs before a command, but not in init, recordar or the internal gate', async () => {
+  let reminded = 0;
+  const deps = {
+    version: '0.9.0',
+    stdout: { write: () => {} },
+    remindAis: async () => {
+      reminded += 1;
+    },
+    runInit: async () => {},
+    setAiReminder: async () => {},
+    runDoctor: async () => ({ git: { ok: true }, config: { ok: true }, providers: [], squeezr: { ok: true } }),
+    checkGitGate: async () => ({ ok: true }),
+    checkTddGate: async () => ({ ok: true }),
+  };
+  await runCli(['doctor'], deps);
+  assert.equal(reminded, 1);
+  for (const argv of [['init'], ['recordar', 'off'], ['git-gate-check']]) await runCli(argv, deps);
+  assert.equal(reminded, 1);
+});
+
+test('kb recordar off and on turn the AI reminder off and back on; anything else is an error', async () => {
+  const calls = [];
+  let written = '';
+  const deps = {
+    version: '0.9.0',
+    stdout: { write: (text) => (written += text) },
+    setAiReminder: async ({ enabled }) => calls.push(enabled),
+  };
+  assert.equal(await runCli(['recordar', 'off'], deps), 0);
+  assert.match(written, /No volveré a recordarte/);
+  assert.equal(await runCli(['recordar', 'on'], deps), 0);
+  assert.equal(await runCli(['recordar', 'quizas'], deps), 1);
+  assert.match(written, /Uso: kb recordar off \| on/);
+  assert.deepEqual(calls, [false, true]);
+});
+
 test('kb stops with exit 1 before running a command when the user does not resolve an unknown role', async () => {
   const stdout = { write: () => {} };
   const runDoctor = async () => assert.fail('the command must not run');
