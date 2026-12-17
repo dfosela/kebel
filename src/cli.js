@@ -25,6 +25,7 @@ import { runDoctor as defaultRunDoctor } from './doctor.js';
 import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js';
 import { resolveUnknownRoles as defaultResolveUnknownRoles } from './kebelConfig.js';
 import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
+import { setAiReminder as defaultSetAiReminder } from './aiReminder.js';
 
 const USAGE = `Usage: kb [command] [options]
 
@@ -57,6 +58,7 @@ Commands:
                   Report a Kebel bug: shows it without personal data and a prefilled GitHub link;
                   --publish opens the issue with your gh session
   issues          List the open issues reported on Kebel (for its maintainer)
+  recordar off|on Turn off (or back on) the reminder to connect three different AIs
   doctor          Diagnose the setup: git, config, every assigned AI provider
                   (login included, not just that the binary exists) and Squeezr
   git-gate-check  Internal: verify the last review verdict still matches the staged diff
@@ -99,6 +101,9 @@ export async function runCli(
     resolveUnknownRoles = (deps) => defaultResolveUnknownRoles({ cwd: process.cwd(), ...deps }),
     // bin/kb.js wires the real npm check; left out (tests), there is nothing to check.
     notifyUpdate = async () => {},
+    // Same for the reminder to connect three AIs: bin/kb.js wires the real one.
+    remindAis = async () => {},
+    setAiReminder = defaultSetAiReminder,
     binPath,
   },
 ) {
@@ -113,8 +118,20 @@ export async function runCli(
   const log = (msg) => stdout.write(`${msg}\n`);
   // The pre-commit hook runs the gate on every commit: it stays quiet and offline.
   if (argv[0] !== 'git-gate-check') await notifyUpdate({ currentVersion: version });
+  if (argv[0] === 'recordar') {
+    const switches = { off: false, on: true };
+    if (!Object.hasOwn(switches, argv[1])) {
+      log('Uso: kb recordar off | on  (apaga o enciende el aviso de conectar 3 IAs)');
+      return 1;
+    }
+    await setAiReminder({ enabled: switches[argv[1]] });
+    log(switches[argv[1]] ? 'Te recordaré conectar 3 IAs cuando falte alguna.' : 'No volveré a recordarte conectar 3 IAs.');
+    return 0;
+  }
   // init is exempt: choosing the roles again is one way to repair the config.
   if (argv[0] !== 'init' && !(await resolveUnknownRoles({ isInteractive, askHumanApproval, log }))) return 1;
+  // Not while choosing the AIs (init) nor on every commit (the gate).
+  if (!['init', 'git-gate-check'].includes(argv[0])) await remindAis();
   if (argv[0] === 'setup') {
     await ensureSqueezr({ run, log });
     return 0;
