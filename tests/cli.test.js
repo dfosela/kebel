@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { runCli } from '../src/cli.js';
 
 const binPath = fileURLToPath(new URL('../bin/kb.js', import.meta.url));
@@ -13,6 +15,21 @@ test('kb --version prints the package version and exits 0', () => {
   const result = spawnSync(process.execPath, [binPath, '--version'], { encoding: 'utf8' });
   assert.equal(result.status, 0);
   assert.equal(result.stdout.trim(), pkg.version);
+});
+
+// On Windows, process.exit() while the npm update check's connection was closing
+// crashed Node ("Assertion failed ... async.c", exit 127): kb must let Node end by itself.
+test('kb ends cleanly after a real npm update check', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'kebel-home-'));
+  try {
+    const env = { ...process.env, USERPROFILE: home, HOME: home };
+    delete env.KEBEL_NO_UPDATE_CHECK;
+    const result = spawnSync(process.execPath, [binPath, 'recordar', 'quizas'], { encoding: 'utf8', env, timeout: 30_000 });
+    assert.doesNotMatch(result.stderr, /Assertion failed/);
+    assert.equal(result.status, 1);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('kb --help prints usage and exits 0', () => {
