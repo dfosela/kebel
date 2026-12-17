@@ -26,6 +26,7 @@ import { askHumanApproval as defaultAskHumanApproval } from './humanApproval.js'
 import { resolveUnknownRoles as defaultResolveUnknownRoles } from './kebelConfig.js';
 import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
 import { setAiReminder as defaultSetAiReminder } from './aiReminder.js';
+import { createProgress } from './progress.js';
 
 const USAGE = `Usage: kb [command] [options]
 
@@ -116,6 +117,8 @@ export async function runCli(
     return 0;
   }
   const log = (msg) => stdout.write(`${msg}\n`);
+  // A live "Revisando con codex… 12 s" line while an AI answers, only where it can redraw.
+  const progress = createProgress({ write: (text) => stdout.write(text), isInteractive });
   // The pre-commit hook runs the gate on every commit: it stays quiet and offline.
   if (argv[0] !== 'git-gate-check') await notifyUpdate({ currentVersion: version });
   if (argv[0] === 'recordar') {
@@ -157,7 +160,7 @@ export async function runCli(
   }
   if (argv[0] === 'review' && argv.includes('--staged')) {
     try {
-      const record = await reviewStaged({ runCapture, log, isInteractive });
+      const record = await reviewStaged({ runCapture, log, isInteractive, progress });
       const securityNote = record.securityFinding ? ' (hallazgo de seguridad)' : '';
       log(`Veredicto: ${record.verdict}${securityNote} — ${record.reason}`);
       return record.verdict === 'approved' ? 0 : 1;
@@ -170,7 +173,7 @@ export async function runCli(
     if (argv[0] === 'solomon') log('Aviso: "kb solomon" ahora es "kb soldado". El nombre antiguo dejará de funcionar.');
     try {
       const correction = argv.includes('--corrige') ? (argv[argv.indexOf('--corrige') + 1] ?? '') : undefined;
-      const record = await runSolomon({ runCapture, log, isInteractive, correction });
+      const record = await runSolomon({ runCapture, log, isInteractive, correction, progress });
       log(`Veredicto de la hormiga soldado: ${record.verdict} — ${record.reason}`);
       return record.verdict === 'approved' ? 0 : 1;
     } catch (error) {

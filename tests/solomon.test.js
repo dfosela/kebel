@@ -43,6 +43,22 @@ test('runSolomon calls the configured solomon provider, parses its verdict and p
   });
 });
 
+test('the wait for the soldado goes through the progress line, named after the AI', async () => {
+  await withTempDir(async (cwd) => {
+    await saveVerdict({ verdict: 'rejected', reason: 'r', securityFinding: false, diffHash: hashDiff(DIFF) }, cwd);
+    const runCapture = async (cmd) =>
+      cmd === 'git' ? { stdout: DIFF, stderr: '' } : { stdout: '{"verdict": "approved", "reason": "ok", "security_finding": false}', stderr: '' };
+    const labels = [];
+    const progress = async (label, task) => {
+      labels.push(label);
+      return task();
+    };
+    const record = await runSolomon({ runCapture, solomon: 'codex', cwd, log: () => {}, progress });
+    assert.deepEqual(labels, ['Arbitrando con codex']);
+    assert.equal(record.verdict, 'approved');
+  });
+});
+
 test('runSolomon does not send lockfile contents to the arbiter', async () => {
   await withTempDir(async (cwd) => {
     const diff = `${DIFF}diff --git a/yarn.lock b/yarn.lock\n+huge\n`;

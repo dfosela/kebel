@@ -107,6 +107,11 @@ export async function runSolomon({
   isInteractive = false,
   promptLine = defaultPromptLine,
   correction,
+  // The CLI passes a live progress line; by default the wait is just announced.
+  progress = async (label, task) => {
+    log?.(`${label}...`);
+    return task();
+  },
 }) {
   const config = await loadConfig(cwd);
   const soldado = solomon ?? config?.roles?.soldado ?? null;
@@ -139,7 +144,9 @@ export async function runSolomon({
   // A correction redoes the backup fix: the soldado already failed or is missing, so it is not asked again.
   const userCorrection = correctionFor(correction, previous);
   const answer =
-    soldado && !userCorrection ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) : null;
+    soldado && !userCorrection
+      ? await askSoldado({ soldado, runCapture, cwd, diff, rejection, log, progress })
+      : null;
   const outcome = answer
     ? { reviewer: soldado, ...parseVerdict(answer), solomon: true }
     : await settleWithoutSoldado({
@@ -166,11 +173,10 @@ export async function runSolomon({
 }
 
 // The soldado's raw answer, or null when its AI cannot answer (out of quota, no service...).
-async function askSoldado({ soldado, runCapture, cwd, diff, rejection, log }) {
+async function askSoldado({ soldado, runCapture, cwd, diff, rejection, log, progress }) {
   const prompt = buildSolomonPrompt({ diff: diffForReviewer(diff), previousReason: rejection });
-  log?.(`Arbitrando con ${soldado}...`);
   try {
-    return await runProvider({ runCapture, provider: soldado, prompt, cwd });
+    return await progress(`Arbitrando con ${soldado}`, () => runProvider({ runCapture, provider: soldado, prompt, cwd }));
   } catch (error) {
     log?.(`La hormiga soldado (${soldado}) no está disponible: ${error.message}`);
     return null;
