@@ -85,6 +85,21 @@ test('addMissingRules appends the missing rule blocks to existing files only, on
   });
 });
 
+// The user saw "tests running in the background" and then nothing: no idea whether it hung or failed.
+test('the scaffold tells the AI to announce, time-box and always report long background tasks', async () => {
+  const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
+  assert.match(content, /<!-- kebel:long-tasks -->/);
+  assert.match(content, /qué lanzas y cuánto tardará como mucho/);
+  assert.match(content, /límite de tiempo/);
+  assert.match(content, /Avisa siempre al terminar, también si falla o se pasa del tiempo/);
+  assert.match(content, /"¿cómo va\?"/);
+  await withTempDir(async (cwd) => {
+    await writeFile(path.join(cwd, 'CLAUDE.md'), `mío\n${TASKS_RULES_MARKER}\n${REPORT_RULES_MARKER}\n`, 'utf8');
+    await addMissingRules({ cwd });
+    assert.match(await readFile(path.join(cwd, 'CLAUDE.md'), 'utf8'), /<!-- kebel:long-tasks -->/);
+  });
+});
+
 // Issue #94: branch-first was only discovered when the commit failed.
 test('the scaffold tells the AI to work on a branch, never on the base branch', () => {
   const content = buildScaffoldContent({ roles: { obrera: 'claude', portera: null, soldado: null } });
