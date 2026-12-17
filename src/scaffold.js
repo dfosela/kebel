@@ -44,11 +44,27 @@ El commit en la rama base se bloquea. Antes de tocar código, crea una rama para
 una PR. \`kb review --staged\` se niega a revisar en la rama base.
 `;
 
+export const LONG_TASKS_RULES_MARKER = '<!-- kebel:long-tasks -->';
+
+// A task left running in the background shows the person nothing: without these
+// rules they cannot tell whether it is still working, hung or failed silently.
+const LONG_TASKS_RULES = `${LONG_TASKS_RULES_MARKER}
+## Tareas largas en segundo plano
+
+Cuando lances algo que tarda (tests e2e, builds, instalaciones) en segundo plano:
+
+1. Di a tu usuario qué lanzas y cuánto tardará como mucho.
+2. Ponle siempre un límite de tiempo, para que nunca pueda quedarse colgado.
+3. Avisa siempre al terminar, también si falla o se pasa del tiempo: qué ha pasado y qué haces ahora.
+4. Si tu usuario pregunta "¿cómo va?", mira la salida y contéstale con lo que veas.
+`;
+
 // Each block is appended once to a file the person already had, recognized by its marker.
 const RULE_BLOCKS = [
   { marker: BRANCH_RULES_MARKER, text: BRANCH_RULES },
   { marker: TASKS_RULES_MARKER, text: TASKS_RULES },
   { marker: REPORT_RULES_MARKER, text: REPORT_RULES },
+  { marker: LONG_TASKS_RULES_MARKER, text: LONG_TASKS_RULES },
 ];
 
 async function defaultFileExists(filePath) {
