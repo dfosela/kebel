@@ -26,4 +26,6 @@ const exitCode = await runCli(process.argv.slice(2), {
   notifyUpdate: notifyOnStderr,
   remindAis: remindOnStderr,
 });
-process.exit(exitCode);
+// Never process.exit(): on Windows it crashed Node while the npm check's connection
+// was still closing ("Assertion failed ... async.c"). Node ends by itself when idle.
+process.exitCode = exitCode;
