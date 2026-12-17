@@ -27,6 +27,7 @@ import { resolveUnknownRoles as defaultResolveUnknownRoles } from './kebelConfig
 import { formatDoctorReport, isDoctorHealthy } from './doctorFormat.js';
 import { setAiReminder as defaultSetAiReminder } from './aiReminder.js';
 import { createProgress } from './progress.js';
+import { assertWorkCommitted as defaultAssertWorkCommitted } from './closeGuard.js';
 
 const USAGE = `Usage: kb [command] [options]
 
@@ -47,7 +48,7 @@ Commands:
                   Track a new card under .kebel/cards.json (pending, at the end unless placed)
   card list       List every tracked card, in order
   card move <id> <status>
-                  Move a card to pending/running/done/skipped
+                  Move a card to pending/running/done/skipped (done needs the work committed)
   card move <id> --before <id> | --after <id>
                   Reorder a card without changing its status
   card remove <id>
@@ -92,6 +93,7 @@ export async function runCli(
     reorderCard = defaultReorderCard,
     removeCard = defaultRemoveCard,
     resetCards = defaultResetCards,
+    assertWorkCommitted = defaultAssertWorkCommitted,
     isInteractive = Boolean(process.stdin.isTTY),
     askHumanApproval = defaultAskHumanApproval,
     runDoctor = defaultRunDoctor,
@@ -308,6 +310,7 @@ export async function runCli(
       return 1;
     }
     try {
+      if (status === 'done') await assertWorkCommitted({ runCapture, cwd: process.cwd() });
       const card = await moveCard({ id, status });
       log(`${card.id} → ${card.status}`);
       return 0;

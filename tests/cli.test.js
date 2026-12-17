@@ -643,6 +643,42 @@ test('kb card move delegates to the injected moveCard with the given id and stat
   assert.match(written, /running/);
 });
 
+test('kb card move <id> done refuses while the work is not committed, and leaves the card as it was', async () => {
+  const moved = [];
+  let written = '';
+  const code = await runCli(['card', 'move', 'kb-doctor', 'done'], {
+    version: '0.1.0',
+    stdout: { write: (s) => { written += s; } },
+    moveCard: async (opts) => moved.push(opts),
+    assertWorkCommitted: async () => {
+      throw new Error('La tarea no se puede cerrar: hay cambios sin commit.\n  - src/app.js');
+    },
+  });
+
+  assert.equal(code, 1);
+  assert.deepEqual(moved, []);
+  assert.match(written, /sin commit/);
+  assert.match(written, /src\/app\.js/);
+});
+
+test('kb card move only checks for uncommitted work when the card is closed as done', async () => {
+  let checks = 0;
+  const moveTo = (status) =>
+    runCli(['card', 'move', 'kb-doctor', status], {
+      version: '0.1.0',
+      stdout: { write: () => {} },
+      moveCard: async () => ({ id: 'kb-doctor', status }),
+      assertWorkCommitted: async () => {
+        checks += 1;
+      },
+    });
+
+  assert.equal(await moveTo('running'), 0);
+  assert.equal(checks, 0);
+  assert.equal(await moveTo('done'), 0);
+  assert.equal(checks, 1);
+});
+
 test('kb card move exits non-zero with a clear message when id or status is missing', async () => {
   let written = '';
   const stdout = { write: (s) => { written += s; } };
