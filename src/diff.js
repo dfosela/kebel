@@ -29,6 +29,17 @@ export async function getStagedDiff({ runCapture, cwd }) {
     .join('');
 }
 
+// Test files, by folder or by name (as Karajan counts them apart from code).
+const isTestFile = (file) => /(^|\/)(tests?|__tests__|e2e|spec)\/|\.(test|spec)\.[a-z]+$/.test(file ?? '');
+
+// Lines of code a diff adds: tests and lockfiles do not count, as they do not make a
+// change harder to review the way code does.
+export function countAddedCodeLines(diff) {
+  return splitByFile(diff)
+    .filter(({ file }) => !isTestFile(file) && !isLockfile(file))
+    .reduce((total, { text }) => total + text.split('\n').filter((line) => /^\+(?!\+\+ )/.test(line)).length, 0);
+}
+
 // What the AI reads: lockfile contents are left out (the verdict hash still
 // covers them), named in one line so the reviewer knows they changed.
 export function diffForReviewer(diff) {

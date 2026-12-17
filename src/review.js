@@ -1,4 +1,4 @@
-import { hashDiff, getStagedDiff, diffForReviewer } from './diff.js';
+import { hashDiff, getStagedDiff, diffForReviewer, countAddedCodeLines } from './diff.js';
 import { buildReviewPrompt } from './reviewPrompt.js';
 import { runProvider } from './providerArgs.js';
 import { parseVerdict } from './verdictParser.js';
@@ -59,6 +59,26 @@ async function reviewAsHuman({
   return record;
 }
 
+// A big diff gets a worse review: past this many lines of code (tests apart) the
+// user decides whether to review it as is. Like Karajan, an oversized diff is split
+// or the person says yes; the AI cannot wave it through on its own.
+const MAX_REVIEW_LINES = 250;
+
+async function confirmSize({ diff, log, isInteractive, askHumanApproval }) {
+  const lines = countAddedCodeLines(diff);
+  if (lines <= MAX_REVIEW_LINES) return;
+  const warning = `Este cambio es grande: ${lines} líneas de código añadidas (sin contar tests), y el máximo recomendado son ${MAX_REVIEW_LINES}. Pártelo en PRs más pequeñas: se revisan mejor.`;
+  if (!isInteractive) {
+    throw new Error(
+      `${warning} Si tu usuario quiere revisarlo así igualmente, pídele que ejecute "kb review --staged" en su terminal.`,
+    );
+  }
+  log?.(warning);
+  if (!(await askHumanApproval({ promptText: '¿Revisarlo igualmente? [s/N] ' }))) {
+    throw new Error('Revisión cancelada: parte el cambio en PRs más pequeñas y revisa cada una.');
+  }
+}
+
 // The commit is blocked on the base branch anyway (gitGate.js): say so before
 // spending tests and tokens on a review that cannot lead to a commit (#94).
 async function assertNotOnBaseBranch({ runCapture, cwd, baseBranch }) {
@@ -81,6 +101,7 @@ export async function reviewStaged({
   runProjectTests = defaultRunProjectTests,
   summarizeDiff = defaultSummarizeDiff,
   askHumanApproval = defaultAskHumanApproval,
+  isInteractive = false,
 }) {
   const config = await loadConfig(cwd);
   const effectiveReviewer = reviewer ?? config?.roles?.portera ?? null;
@@ -92,6 +113,7 @@ export async function reviewStaged({
     throw new Error('No hay cambios staged para revisar (git diff --cached está vacío).');
   }
   const diffHash = hashDiff(diff);
+  await confirmSize({ diff, log, isInteractive, askHumanApproval });
 
   if (!effectiveReviewer) {
     log?.('No hay un segundo proveedor de IA logado — pidiendo aprobación manual.');
